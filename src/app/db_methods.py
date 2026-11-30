@@ -505,7 +505,10 @@ def create_repository_in_db(repository: RepositoryCreateRequest) -> RepositoryRe
             'RETURNING id, name, code, description, base_url',
             (repository.name, repository.code, repository.description, repository.base_url),
         )
-        return RepositoryResponse(**cur.fetchone())
+        row = cur.fetchone()
+    if row is None:
+        raise RuntimeError('INSERT ... RETURNING returned no row')
+    return RepositoryResponse(**row)
 
 
 def get_endpoints_from_db() -> list[EndpointResponse]:
@@ -538,9 +541,12 @@ def create_endpoint_in_db(endpoint: EndpointCreateRequest) -> EndpointResponse:
                 Jsonb(endpoint.harvest_params.model_dump()),
                 timedelta(days=endpoint.harvest_interval_days),
                 endpoint.is_active,
-            ),
+            )
         )
-        return EndpointResponse(**cur.fetchone())
+        row = cur.fetchone()
+    if row is None:
+        raise RuntimeError('INSERT ... RETURNING returned no row')
+    return EndpointResponse(**row)
 
 
 def update_endpoint_in_db(endpoint_id: UUID, changes: EndpointUpdateRequest) -> EndpointResponse:
