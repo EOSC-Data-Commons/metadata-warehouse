@@ -234,8 +234,7 @@ def create_endpoint(endpoint: EndpointCreateRequest) -> EndpointResponse:
     tags=['endpoints'],
     summary='Update an endpoint.',
     description=(
-        'Only the sent fields are updated; sending is_active null puts the endpoint back to '
-        'waiting for review.'
+        'Only the sent fields are updated; sending is_active null puts the endpoint back to waiting for review.'
     ),
 )
 def update_endpoint(endpoint_id: UUID, changes: EndpointUpdateRequest) -> EndpointResponse:

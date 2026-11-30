@@ -482,10 +482,10 @@ JOIN repositories r ON e.repository_id = r.id
 
 
 # Columns of the endpoints table returned by the repositories/endpoints routes.
-ENDPOINT_COLUMNS = '''
+ENDPOINT_COLUMNS = """
     id, repository_id, name, description, harvest_url, protocol,
     scientific_discipline, harvest_params, is_active, created_at, updated_at
-'''
+"""
 
 
 def get_repositories_from_db() -> list[RepositoryResponse]:
@@ -524,13 +524,13 @@ def create_endpoint_in_db(endpoint: EndpointCreateRequest) -> EndpointResponse:
     with psycopg.connect(**connection_params, row_factory=dict_row) as conn:
         cur = conn.cursor()
         cur.execute(
-            f'''
+            f"""
             INSERT INTO endpoints
                 (repository_id, name, description, harvest_url, protocol, scientific_discipline,
                  harvest_params, harvest_schedule, is_active)
             VALUES (%s, %s, %s, %s, %s::harvest_protocol, %s, %s, %s, %s)
             RETURNING {ENDPOINT_COLUMNS}
-            ''',
+            """,
             (
                 endpoint.repository_id,
                 endpoint.name,
@@ -541,7 +541,7 @@ def create_endpoint_in_db(endpoint: EndpointCreateRequest) -> EndpointResponse:
                 Jsonb(endpoint.harvest_params.model_dump()),
                 timedelta(days=endpoint.harvest_interval_days),
                 endpoint.is_active,
-            )
+            ),
         )
         row = cur.fetchone()
     if row is None:
@@ -573,11 +573,11 @@ def update_endpoint_in_db(endpoint_id: UUID, changes: EndpointUpdateRequest) -> 
         cur = conn.cursor()
         if assignments:
             cur.execute(
-                f'''
+                f"""
                 UPDATE endpoints SET {', '.join(assignments)}
                 WHERE id = %s
                 RETURNING {ENDPOINT_COLUMNS}
-                ''',
+                """,
                 (*params, endpoint_id),
             )
         else:

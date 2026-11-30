@@ -599,7 +599,7 @@ def test_zenodo_dependency_master_set_identifiers(api_client, reset_dataset_db, 
     identifiers_2 = set(zenodo_run_2['master_set_identifiers'])
     assert identifiers_2 == {'10.5281/zenodo.222', '10.5281/zenodo.333'} | ZENODO_STATIC_DOIS
     assert '10.5281/zenodo.111' not in identifiers_2
-    
+
 
 def test_repositories_endpoints_onboarding_flow(api_client, reset_dataset_db):
     """Repository/endpoint routes used by the onboarding API: list, create, update, error cases."""
@@ -674,21 +674,21 @@ def test_repositories_endpoints_onboarding_flow(api_client, reset_dataset_db):
 
     # approve it via PATCH
     res_approve = api_client.patch(
-        f"/endpoints/{endpoint['id']}", json={'is_active': True, 'description': 'Approved by test'}
+        f'/endpoints/{endpoint["id"]}', json={'is_active': True, 'description': 'Approved by test'}
     )
     assert res_approve.status_code == 200
     assert res_approve.json()['is_active'] is True
 
     # validate it again via PATCH: an explicit null puts it back to waiting
     res_validate = api_client.patch(
-        f"/endpoints/{endpoint['id']}", json={'is_active': None, 'description': 'probe passed again'}
+        f'/endpoints/{endpoint["id"]}', json={'is_active': None, 'description': 'probe passed again'}
     )
     assert res_validate.status_code == 200
     assert res_validate.json()['is_active'] is None
 
     # PATCH harvest_params updates the metadata prefix
     res_prefix = api_client.patch(
-        f"/endpoints/{endpoint['id']}",
+        f'/endpoints/{endpoint["id"]}',
         json={'harvest_params': {'metadata_prefix': 'marc21', 'set': None, 'additional_metadata_params': None}},
     )
     assert res_prefix.status_code == 200
@@ -697,6 +697,7 @@ def test_repositories_endpoints_onboarding_flow(api_client, reset_dataset_db):
     # unknown endpoint is not found
     res_missing = api_client.patch('/endpoints/00000000-0000-0000-0000-000000000000', json={'is_active': True})
     assert res_missing.status_code == 404
+
 
 def test_deduplication(api_client, airflow_client, run_dag, reset_dataset_db, reset_file_db, postgres_client):
     with open('e2e/test_data/dans.xml') as f:
