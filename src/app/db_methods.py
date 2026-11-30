@@ -1,14 +1,20 @@
 import os
+from datetime import timedelta
 from json import JSONDecodeError
 from typing import Any, Optional
+from uuid import UUID
 
 import psycopg
 from fastapi import HTTPException
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 from app.api_classes import (
     DependencyNotHarvestedError,
     EndpointConfig,
+    EndpointCreateRequest,
+    EndpointResponse,
+    EndpointUpdateRequest,
     HarvestEventCreateRequest,
     HarvestEventCreateResponse,
     HarvestParams,
@@ -17,6 +23,8 @@ from app.api_classes import (
     HarvestRunCloseResponse,
     HarvestRunCreateResponse,
     HarvestRunGetResponse,
+    RepositoryCreateRequest,
+    RepositoryResponse,
 )
 from config.postgres_config import PostgresConfig
 from logger.setup_logger import logger
@@ -471,3 +479,105 @@ JOIN repositories r ON e.repository_id = r.id
     except Exception as e:
         logger.exception(f'An error occurred when reading config: {e}')
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# Columns of the endpoints table returned by the repositories/endpoints routes.
+ENDPOINT_COLUMNS = '''
+    id, repository_id, name, description, harvest_url, protocol,
+    scientific_discipline, harvest_params, is_active, created_at, updated_at
+'''
+
+
+def get_repositories_from_db() -> list[RepositoryResponse]:
+    """Returns all repositories (the owners that endpoints belong to), ordered by code."""
+    with psycopg.connect(**connection_params, row_factory=dict_row) as conn:
+        cur = conn.cursor()
+        cur.execute('SELECT id, name, code, description, base_url FROM repositories ORDER BY code')
+        return [RepositoryResponse(**row) for row in cur.fetchall()]
+
+
+def create_repository_in_db(repository: RepositoryCreateRequest) -> RepositoryResponse:
+    """Creates a new repository and returns it."""
+    with psycopg.connect(**connection_params, row_factory=dict_row) as conn:
+        cur = conn.cursor()
+        cur.execute(
+            'INSERT INTO repositories (name, code, description, base_url) VALUES (%s, %s, %s, %s) '
+            'RETURNING id, name, code, description, base_url',
+            (repository.name, repository.code, repository.description, repository.base_url),
+        )
+        return RepositoryResponse(**cur.fetchone())
+
+
+def get_endpoints_from_db() -> list[EndpointResponse]:
+    """Returns all endpoints."""
+    with psycopg.connect(**connection_params, row_factory=dict_row) as conn:
+        cur = conn.cursor()
+        cur.execute(f'SELECT {ENDPOINT_COLUMNS} FROM endpoints')
+        return [EndpointResponse(**row) for row in cur.fetchall()]
+
+
+def create_endpoint_in_db(endpoint: EndpointCreateRequest) -> EndpointResponse:
+    """Creates a new endpoint and returns it."""
+    with psycopg.connect(**connection_params, row_factory=dict_row) as conn:
+        cur = conn.cursor()
+        cur.execute(
+            f'''
+            INSERT INTO endpoints
+                (repository_id, name, description, harvest_url, protocol, scientific_discipline,
+                 harvest_params, harvest_schedule, is_active)
+            VALUES (%s, %s, %s, %s, %s::harvest_protocol, %s, %s, %s, %s)
+            RETURNING {ENDPOINT_COLUMNS}
+            ''',
+            (
+                endpoint.repository_id,
+                endpoint.name,
+                endpoint.description,
+                endpoint.harvest_url,
+                endpoint.protocol,
+                endpoint.scientific_discipline,
+                Jsonb(endpoint.harvest_params.model_dump()),
+                timedelta(days=endpoint.harvest_interval_days),
+                endpoint.is_active,
+            ),
+        )
+        return EndpointResponse(**cur.fetchone())
+
+
+def update_endpoint_in_db(endpoint_id: UUID, changes: EndpointUpdateRequest) -> EndpointResponse:
+    """Updates an endpoint and returns it.
+
+    Only the fields present in the request are updated: an explicit null for
+    is_active sets the endpoint back to "waiting for review", while an absent
+    field is left unchanged.
+    """
+    assignments: list[str] = []
+    params: list[Any] = []
+
+    if 'is_active' in changes.model_fields_set:
+        assignments.append('is_active = %s')
+        params.append(changes.is_active)
+    if 'description' in changes.model_fields_set:
+        assignments.append('description = %s')
+        params.append(changes.description)
+    if 'harvest_params' in changes.model_fields_set and changes.harvest_params is not None:
+        assignments.append('harvest_params = %s')
+        params.append(Jsonb(changes.harvest_params.model_dump()))
+
+    with psycopg.connect(**connection_params, row_factory=dict_row) as conn:
+        cur = conn.cursor()
+        if assignments:
+            cur.execute(
+                f'''
+                UPDATE endpoints SET {', '.join(assignments)}
+                WHERE id = %s
+                RETURNING {ENDPOINT_COLUMNS}
+                ''',
+                (*params, endpoint_id),
+            )
+        else:
+            cur.execute(f'SELECT {ENDPOINT_COLUMNS} FROM endpoints WHERE id = %s', (endpoint_id,))
+        row = cur.fetchone()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail=f'Endpoint {endpoint_id} not found')
+    return EndpointResponse(**row)

@@ -599,7 +599,104 @@ def test_zenodo_dependency_master_set_identifiers(api_client, reset_dataset_db, 
     identifiers_2 = set(zenodo_run_2['master_set_identifiers'])
     assert identifiers_2 == {'10.5281/zenodo.222', '10.5281/zenodo.333'} | ZENODO_STATIC_DOIS
     assert '10.5281/zenodo.111' not in identifiers_2
+    
 
+def test_repositories_endpoints_onboarding_flow(api_client, reset_dataset_db):
+    """Repository/endpoint routes used by the onboarding API: list, create, update, error cases."""
+
+    # seeded repositories are listed, ordered by code
+    res_list = api_client.get('/repositories')
+    assert res_list.status_code == 200
+    repositories = res_list.json()
+    assert [r['code'] for r in repositories] == sorted(r['code'] for r in repositories)
+    assert 'DANS' in {r['code'] for r in repositories}
+
+    # duplicate repository code is rejected
+    res_dup = api_client.post('/repositories', json={'code': 'DANS', 'name': 'Duplicate'})
+    assert res_dup.status_code == 409
+
+    # create a new repository
+    res_repo = api_client.post(
+        '/repositories',
+        json={
+            'code': 'TESTREPO',
+            'name': 'Test Repository',
+            'description': 'A repository used by the e2e tests',
+            'base_url': 'https://example.org',
+        },
+    )
+    assert res_repo.status_code == 201
+    repository = res_repo.json()
+    assert repository['code'] == 'TESTREPO'
+    assert repository['description'] == 'A repository used by the e2e tests'
+    assert repository['base_url'] == 'https://example.org'
+
+    # create a waiting endpoint (is_active null)
+    endpoint_body = {
+        'repository_id': repository['id'],
+        'name': 'Test endpoint',
+        'harvest_url': 'https://example.org/oai',
+        'protocol': 'OAI-PMH',
+        'scientific_discipline': 'Multidisciplinary',
+        'is_active': None,
+        'harvest_params': {'metadata_prefix': 'oai_datacite', 'set': None, 'additional_metadata_params': None},
+        'harvest_interval_days': 7,
+        'description': 'probe passed',
+    }
+    res_endpoint = api_client.post('/endpoints', json=endpoint_body)
+    assert res_endpoint.status_code == 201
+    endpoint = res_endpoint.json()
+    assert endpoint['is_active'] is None
+    assert endpoint['harvest_params']['metadata_prefix'] == 'oai_datacite'
+
+    # unknown repository is rejected
+    res_unknown_repo = api_client.post(
+        '/endpoints',
+        json={
+            **endpoint_body,
+            'repository_id': '00000000-0000-0000-0000-000000000000',
+            'name': 'Other name',
+            'harvest_url': 'https://example.org/unknown-repo-oai',
+        },
+    )
+    assert res_unknown_repo.status_code == 404
+
+    # duplicate harvest URL is rejected
+    res_dup_url = api_client.post('/endpoints', json={**endpoint_body, 'name': 'Other name'})
+    assert res_dup_url.status_code == 409
+
+    # the waiting endpoint appears in the list
+    res_all = api_client.get('/endpoints')
+    assert res_all.status_code == 200
+    listed = {e['id']: e for e in res_all.json()}
+    assert endpoint['id'] in listed
+    assert listed[endpoint['id']]['is_active'] is None
+
+    # approve it via PATCH
+    res_approve = api_client.patch(
+        f"/endpoints/{endpoint['id']}", json={'is_active': True, 'description': 'Approved by test'}
+    )
+    assert res_approve.status_code == 200
+    assert res_approve.json()['is_active'] is True
+
+    # validate it again via PATCH: an explicit null puts it back to waiting
+    res_validate = api_client.patch(
+        f"/endpoints/{endpoint['id']}", json={'is_active': None, 'description': 'probe passed again'}
+    )
+    assert res_validate.status_code == 200
+    assert res_validate.json()['is_active'] is None
+
+    # PATCH harvest_params updates the metadata prefix
+    res_prefix = api_client.patch(
+        f"/endpoints/{endpoint['id']}",
+        json={'harvest_params': {'metadata_prefix': 'marc21', 'set': None, 'additional_metadata_params': None}},
+    )
+    assert res_prefix.status_code == 200
+    assert res_prefix.json()['harvest_params']['metadata_prefix'] == 'marc21'
+
+    # unknown endpoint is not found
+    res_missing = api_client.patch('/endpoints/00000000-0000-0000-0000-000000000000', json={'is_active': True})
+    assert res_missing.status_code == 404
 
 def test_deduplication(api_client, airflow_client, run_dag, reset_dataset_db, reset_file_db, postgres_client):
     with open('e2e/test_data/dans.xml') as f:
