@@ -237,8 +237,11 @@ while `records` only has the `endpoint_id`. For every endpoint the DAG translate
 counts the matching rows in the file DB. Nothing is written.
 
 Trigger it from the UI ("Trigger DAG w/ config") with (all optional):
-- `harvest_urls` (default: all endpoints), `only_gaps` (default `false`), `sample_size` (default 10, examples per
-  endpoint), `batch_size` (default 1000, records per lookup), `fail_on_gaps` (default `false`)
+- `harvest_urls` (default: all endpoints)
+- `only_possible_sync_issues` (default `false`): report only endpoints with possible sync issues
+- `sample_size` (default 10): examples of possible sync issues per endpoint
+- `batch_size` (default 1000): records per lookup in the file DB
+- `fail_on_possible_sync_issues` (default `false`): fail the DAG run if there are possible sync issues
 
 The report in the log of the task `report` has per endpoint the number of records, the records with
 `additional_metadata`, the records with files, the file rows and the records per bucket:

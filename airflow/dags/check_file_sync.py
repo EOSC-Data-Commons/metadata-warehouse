@@ -32,14 +32,18 @@ DEFAULT_BATCH_SIZE = int(os.environ.get('CHECK_BATCH_SIZE', '1000'))
             uniqueItems=True,
             description='Check only these endpoints (empty: all endpoints)',
         ),
-        'only_gaps': Param(False, type='boolean', description='Report only endpoints with possible sync issues'),
+        'only_possible_sync_issues': Param(
+            False, type='boolean', description='Report only endpoints with possible sync issues'
+        ),
         'sample_size': Param(
             10, type='integer', minimum=0, description='Examples of records with a possible sync issue per endpoint'
         ),
         'batch_size': Param(
             DEFAULT_BATCH_SIZE, type='integer', minimum=1, description='Records per lookup in the file DB'
         ),
-        'fail_on_gaps': Param(False, type='boolean', description='Fail the DAG run if there are possible sync issues'),
+        'fail_on_possible_sync_issues': Param(
+            False, type='boolean', description='Fail the DAG run if there are possible sync issues'
+        ),
     },
 )
 def check_file_sync() -> None:
@@ -66,16 +70,16 @@ def check_file_sync() -> None:
 
     @task(retries=0)
     def report(results: list[dict[str, Any]]) -> None:
-        from planning.file_sync_check import format_report, has_gaps
+        from planning.file_sync_check import format_report, has_possible_sync_issues
 
         params = get_current_context()['params']
         results = list(results)
 
-        print(format_report(results, params['only_gaps']))
+        print(format_report(results, params['only_possible_sync_issues']))
 
-        with_gaps = [stats['harvest_url'] for stats in results if has_gaps(stats)]
-        if params['fail_on_gaps'] and with_gaps:
-            raise RuntimeError(f'Possible sync issues in {len(with_gaps)} endpoints: {", ".join(with_gaps)}')
+        with_issues = [stats['harvest_url'] for stats in results if has_possible_sync_issues(stats)]
+        if params['fail_on_possible_sync_issues'] and with_issues:
+            raise RuntimeError(f'Possible sync issues in {len(with_issues)} endpoints: {", ".join(with_issues)}')
 
     report(check_endpoint.expand(endpoint=plan_endpoints()))
 

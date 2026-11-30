@@ -206,7 +206,7 @@ def check_endpoint(endpoint: dict[str, Any], batch_size: int, sample_size: int) 
     return stats
 
 
-def has_gaps(stats: dict[str, Any]) -> bool:
+def has_possible_sync_issues(stats: dict[str, Any]) -> bool:
     return int(stats[POSSIBLE_SYNC_ISSUE]) > 0
 
 
@@ -214,7 +214,7 @@ def _percent(part: int, total: int) -> str:
     return f'{100 * part / total:.1f}%' if total else 'n/a'
 
 
-def gap_percent(results: list[dict[str, Any]]) -> str | None:
+def possible_sync_issue_percent(results: list[dict[str, Any]]) -> str | None:
     """Possible sync issues in percent of the records with `additional_metadata`.
 
     Only endpoints whose extractor uses `additional_metadata` are counted: SWISS does not, so its records without
@@ -247,7 +247,7 @@ def format_endpoint(stats: dict[str, Any]) -> str:
         f'  records: {stats["records"]}, with additional_metadata: {stats["with_additional_metadata"]}',
         f'  records with files: {stats["records_with_files"]} '
         f'({_percent(stats["records_with_files"], stats["records"])}), file rows: {stats["file_rows"]}',
-        '  ' + format_buckets(stats, gap_percent([stats])),
+        '  ' + format_buckets(stats, possible_sync_issue_percent([stats])),
     ]
     if stats['samples']:
         lines.append(f'  examples of {POSSIBLE_SYNC_ISSUE}: {", ".join(stats["samples"])}')
@@ -255,9 +255,9 @@ def format_endpoint(stats: dict[str, Any]) -> str:
     return '\n'.join(lines)
 
 
-def format_report(results: list[dict[str, Any]], only_gaps: bool) -> str:
-    """Report of all endpoints (only the ones with possible sync issues if `only_gaps`) and the total."""
-    shown = [stats for stats in results if has_gaps(stats)] if only_gaps else results
+def format_report(results: list[dict[str, Any]], only_possible_sync_issues: bool) -> str:
+    """Report of all endpoints and the total. With `only_possible_sync_issues` only the endpoints that have some."""
+    shown = [stats for stats in results if has_possible_sync_issues(stats)] if only_possible_sync_issues else results
 
     keys = ('records', 'records_with_files', 'file_rows', *BUCKETS)
     total = {key: sum(stats[key] for stats in results) for key in keys}
@@ -266,7 +266,7 @@ def format_report(results: list[dict[str, Any]], only_gaps: bool) -> str:
         f'TOTAL ({len(results)} endpoints): records: {total["records"]}, '
         f'records with files: {total["records_with_files"]} '
         f'({_percent(total["records_with_files"], total["records"])}), file rows: {total["file_rows"]}, '
-        + format_buckets(total, gap_percent(results))
+        + format_buckets(total, possible_sync_issue_percent(results))
     )
 
     return '\n\n'.join(blocks)
