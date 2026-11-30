@@ -243,7 +243,8 @@ Trigger it from the UI ("Trigger DAG w/ config") with (all optional):
 The report in the log of the task `report` has per endpoint the number of records, the records with
 `additional_metadata`, the records with files, the file rows and the records per bucket:
 - `in_sync`: input for the file extractor (`additional_metadata`) and file rows
-- `possible_sync_issue`: input and a supported provider, but no file rows (a signal, not a proof)
+- `possible_sync_issue`: input and a supported provider, but no file rows (a signal, not a proof). The report also shows
+  it as a percentage of the records with `additional_metadata` (not for SWISS, which does not use it)
 - `expected_gap`: no `additional_metadata` and no file rows
 - `unexpected_files`: file rows without `additional_metadata`
 - `unsupported_provider`: `additional_metadata`, but the file extractor does not support the provider

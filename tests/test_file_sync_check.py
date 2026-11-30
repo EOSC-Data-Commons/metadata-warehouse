@@ -203,6 +203,10 @@ class TestReport(unittest.TestCase):
         self.assertIn('MDDB  https://mdposit.example/v2', report)
         self.assertIn('examples of possible_sync_issue: x', report)
         self.assertIn('TOTAL (2 endpoints): records: 2, records with files: 1 (50.0%), file rows: 1', report)
+        # 1 of 2 records with additional_metadata (total), 1 of 1 (MDDB), 0 of 1 (ZENODO)
+        self.assertIn('possible_sync_issue: 1 (50.0% of records with additional_metadata)', report)
+        self.assertIn('possible_sync_issue: 1 (100.0% of records with additional_metadata)', report)
+        self.assertIn('possible_sync_issue: 0 (0.0% of records with additional_metadata)', report)
 
     def test_only_gaps(self):
         report = fsc.format_report(self.make_results(), only_gaps=True)
@@ -215,6 +219,56 @@ class TestReport(unittest.TestCase):
         report = fsc.format_report(self.make_results()[:1], only_gaps=True)
 
         self.assertIn('No endpoint with possible sync issues', report)
+
+    def test_gap_percent(self):
+        endpoint = make_endpoint()
+        stats = fsc.new_stats(endpoint)
+        records = [{'record_identifier': str(n), 'has_additional_metadata': True} for n in range(4)]
+        fsc.update_stats(stats, endpoint, records, {'0': 1, '1': 1, '2': 1}, 10)  # 1 of 4 without files
+
+        self.assertEqual(fsc.gap_percent([stats]), '25.0%')
+        self.assertIn('possible_sync_issue: 1 (25.0% of records with additional_metadata)', fsc.format_endpoint(stats))
+
+    def test_gap_percent_ignores_records_without_additional_metadata(self):
+        endpoint = make_endpoint()
+        stats = fsc.new_stats(endpoint)
+        records = [
+            {'record_identifier': 'a', 'has_additional_metadata': True},  # possible sync issue
+            {'record_identifier': 'b', 'has_additional_metadata': False},
+            {'record_identifier': 'c', 'has_additional_metadata': False},
+            {'record_identifier': 'd', 'has_additional_metadata': False},
+        ]
+        fsc.update_stats(stats, endpoint, records, {}, 10)
+
+        self.assertEqual(fsc.gap_percent([stats]), '100.0%')
+
+    def test_gap_percent_without_additional_metadata(self):
+        endpoint = make_endpoint()
+        stats = fsc.new_stats(endpoint)
+        fsc.update_stats(stats, endpoint, [{'record_identifier': 'a', 'has_additional_metadata': False}], {}, 10)
+
+        self.assertIsNone(fsc.gap_percent([stats]))
+        self.assertNotIn('of records with additional_metadata', fsc.format_endpoint(stats))
+
+    def test_gap_percent_skips_endpoints_that_do_not_use_additional_metadata(self):
+        swiss = make_endpoint(code='SWISS', uses_additional_metadata=False)
+        swiss_stats = fsc.new_stats(swiss)
+        # no additional_metadata and no files: a possible sync issue for SWISS (always has input), but no ratio
+        fsc.update_stats(swiss_stats, swiss, [{'record_identifier': 'a', 'has_additional_metadata': False}], {}, 10)
+        self.assertEqual(swiss_stats[fsc.POSSIBLE_SYNC_ISSUE], 1)
+        self.assertIsNone(fsc.gap_percent([swiss_stats]))
+
+        other = make_endpoint()
+        other_stats = fsc.new_stats(other)
+        fsc.update_stats(
+            other_stats,
+            other,
+            [{'record_identifier': n, 'has_additional_metadata': True} for n in ('x', 'y')],
+            {'x': 1},
+            10,
+        )
+        # SWISS is left out of the total: 1 of 2, not 2 of 3
+        self.assertEqual(fsc.gap_percent([swiss_stats, other_stats]), '50.0%')
 
     def test_unsupported_provider_is_marked(self):
         endpoint = make_endpoint(code='PANOSC', supported=False)

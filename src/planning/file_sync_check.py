@@ -141,6 +141,7 @@ def new_stats(endpoint: dict[str, Any]) -> dict[str, Any]:
         'harvest_url': endpoint['harvest_url'],
         'code': endpoint['code'],
         'supported': endpoint['supported'],
+        'uses_additional_metadata': endpoint['uses_additional_metadata'],
         'records': 0,
         'with_additional_metadata': 0,
         'records_with_files': 0,
@@ -213,13 +214,40 @@ def _percent(part: int, total: int) -> str:
     return f'{100 * part / total:.1f}%' if total else 'n/a'
 
 
+def gap_percent(results: list[dict[str, Any]]) -> str | None:
+    """Possible sync issues in percent of the records with `additional_metadata`.
+
+    Only endpoints whose extractor uses `additional_metadata` are counted: SWISS does not, so its records without
+    additional metadata can be a possible sync issue too and the ratio would be meaningless. None if there is nothing
+    to relate to.
+    """
+    relevant = [stats for stats in results if stats['uses_additional_metadata']]
+    with_additional_metadata = sum(stats['with_additional_metadata'] for stats in relevant)
+    if not with_additional_metadata:
+        return None
+
+    return _percent(sum(stats[POSSIBLE_SYNC_ISSUE] for stats in relevant), with_additional_metadata)
+
+
+def format_buckets(counts: dict[str, Any], percent: str | None) -> str:
+    """`bucket: count` for all buckets, the possible sync issues with their percentage (if there is one)."""
+    parts = []
+    for bucket in BUCKETS:
+        part = f'{bucket}: {counts[bucket]}'
+        if bucket == POSSIBLE_SYNC_ISSUE and percent is not None:
+            part += f' ({percent} of records with additional_metadata)'
+        parts.append(part)
+
+    return ', '.join(parts)
+
+
 def format_endpoint(stats: dict[str, Any]) -> str:
     lines = [
         f'{stats["code"]}  {stats["harvest_url"]}' + ('' if stats['supported'] else '  (file extractor: unsupported)'),
         f'  records: {stats["records"]}, with additional_metadata: {stats["with_additional_metadata"]}',
         f'  records with files: {stats["records_with_files"]} '
         f'({_percent(stats["records_with_files"], stats["records"])}), file rows: {stats["file_rows"]}',
-        '  ' + ', '.join(f'{bucket}: {stats[bucket]}' for bucket in BUCKETS),
+        '  ' + format_buckets(stats, gap_percent([stats])),
     ]
     if stats['samples']:
         lines.append(f'  examples of {POSSIBLE_SYNC_ISSUE}: {", ".join(stats["samples"])}')
@@ -238,7 +266,7 @@ def format_report(results: list[dict[str, Any]], only_gaps: bool) -> str:
         f'TOTAL ({len(results)} endpoints): records: {total["records"]}, '
         f'records with files: {total["records_with_files"]} '
         f'({_percent(total["records_with_files"], total["records"])}), file rows: {total["file_rows"]}, '
-        + ', '.join(f'{bucket}: {total[bucket]}' for bucket in BUCKETS)
+        + format_buckets(total, gap_percent(results))
     )
 
     return '\n\n'.join(blocks)
