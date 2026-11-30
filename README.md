@@ -253,6 +253,12 @@ SWISS is crawled from the web and does not use `additional_metadata`, so its rec
 The supported providers are a constant in `src/planning/file_sync_check.py`, keep it in sync with
 `src/transform/file_meta_core.py`.
 
+The check does not run on a consistent snapshot. Both connections use autocommit, so every batch is read on its own and
+records and file rows can change while the DAG is running (for example by a harvest or a transform). This is on purpose:
+the two databases cannot share a snapshot anyway and long-running transactions on both are not worth it for a report.
+A few `possible_sync_issue` records can therefore be transient. Run the DAG when no harvest or transform is running for
+the endpoint, and run it again to confirm a result that looks wrong.
+
 ### DAG `opensearch_sync_index`
 
 Fills a NEW OpenSearch index from the `records` table (DAG id `warehouse_opensearch_sync_index`). Use it when
