@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/EOSC-Data-Commons/metadata-warehouse/compare/v1.12.3...v1.13.0) (2026-11-30)
+
+
+### Features
+
+* **filedb sync:** add dag to check for filedb coverage ([#224](https://github.com/EOSC-Data-Commons/metadata-warehouse/issues/224)) ([4f38169](https://github.com/EOSC-Data-Commons/metadata-warehouse/commit/4f381690dc6d0c27886cebdd1a2866a95275f52c))
+
 ## [1.12.3](https://github.com/EOSC-Data-Commons/metadata-warehouse/compare/v1.12.2...v1.12.3) (2026-11-25)
 
 
