@@ -176,6 +176,71 @@ class TestCheckEndpoint(unittest.TestCase):
         self.assertFalse(fsc.has_possible_sync_issues(stats))
 
 
+class TestAdditionalMetadataWithoutFiles(unittest.TestCase):
+    """A record with additional_metadata (input for the file extractor) but no file rows."""
+
+    def record(self, identifier='a'):
+        return {'record_identifier': identifier, 'has_additional_metadata': True}
+
+    def test_supported_provider_is_a_possible_sync_issue(self):
+        bucket = fsc.classify_record(
+            has_additional_metadata=True, has_files=False, supported=True, uses_additional_metadata=True
+        )
+        self.assertEqual(bucket, fsc.POSSIBLE_SYNC_ISSUE)
+
+    def test_unsupported_provider_is_not_a_sync_issue(self):
+        bucket = fsc.classify_record(
+            has_additional_metadata=True, has_files=False, supported=False, uses_additional_metadata=True
+        )
+        self.assertEqual(bucket, fsc.UNSUPPORTED_PROVIDER)
+
+    def test_supported_provider_stats(self):
+        endpoint = make_endpoint()
+        stats = fsc.new_stats(endpoint)
+
+        fsc.update_stats(stats, endpoint, [self.record('a'), self.record('b')], {}, sample_size=1)
+
+        self.assertEqual(stats['records'], 2)
+        self.assertEqual(stats['with_additional_metadata'], 2)
+        self.assertEqual(stats['records_with_files'], 0)
+        self.assertEqual(stats['file_rows'], 0)
+        self.assertEqual(stats[fsc.POSSIBLE_SYNC_ISSUE], 2)
+        self.assertEqual(stats[fsc.IN_SYNC], 0)
+        self.assertEqual(stats['samples'], ['a'])
+        self.assertTrue(fsc.has_possible_sync_issues(stats))
+        self.assertEqual(fsc.possible_sync_issue_percent([stats]), '100.0%')
+
+    def test_unsupported_provider_stats(self):
+        endpoint = make_endpoint(code='PANOSC', supported=False)
+        stats = fsc.new_stats(endpoint)
+
+        fsc.update_stats(stats, endpoint, [self.record()], {}, sample_size=10)
+
+        self.assertEqual(stats['with_additional_metadata'], 1)
+        self.assertEqual(stats[fsc.UNSUPPORTED_PROVIDER], 1)
+        self.assertEqual(stats[fsc.POSSIBLE_SYNC_ISSUE], 0)
+        self.assertEqual(stats['samples'], [])
+        self.assertFalse(fsc.has_possible_sync_issues(stats))
+
+    def test_found_by_check_endpoint_and_shown_in_report(self):
+        datasets = FakeConnection(records=[('a', True)])
+        files = FakeConnection()
+
+        with (
+            patch.object(fsc.psycopg, 'connect', side_effect=[datasets, files]),
+            patch.object(fsc, 'PostgresConfig'),
+            patch.object(fsc, 'file_db_config'),
+        ):
+            stats = fsc.check_endpoint(make_endpoint(), batch_size=10, sample_size=10)
+
+        self.assertEqual(stats[fsc.POSSIBLE_SYNC_ISSUE], 1)
+        self.assertEqual(stats['samples'], ['a'])
+
+        report = fsc.format_report([stats], only_possible_sync_issues=True)
+        self.assertIn('possible_sync_issue: 1 (100.0% of records with additional_metadata)', report)
+        self.assertIn('examples of possible_sync_issue: a', report)
+
+
 class TestFileDbConfig(unittest.TestCase):
     def test_requires_file_db(self):
         with patch.dict(fsc.os.environ, {}, clear=True):
