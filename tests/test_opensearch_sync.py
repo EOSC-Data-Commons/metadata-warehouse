@@ -86,6 +86,43 @@ class TestToBulkActions(unittest.TestCase):
         )
 
 
+class TestIndexBatch(unittest.TestCase):
+    @patch('src.planning.opensearch_sync.logger.warning')
+    @patch('src.planning.opensearch_sync.time.sleep')
+    @patch('src.planning.opensearch_sync.bulk')
+    def test_retries_connection_error_with_backoff(self, bulk, sleep, warning):
+        from opensearchpy.exceptions import ConnectionTimeout
+
+        timeout = ConnectionTimeout('N/A', 'Read timed out', TimeoutError('timed out'))
+        bulk.side_effect = [timeout, (2, [])]
+
+        indexed = opensearch_sync._index_batch(object(), [{'id': 'stable-id'}])
+
+        self.assertEqual(indexed, 2)
+        self.assertEqual(bulk.call_count, 2)
+        self.assertEqual(bulk.call_args_list[0].args[1], bulk.call_args_list[1].args[1])
+        sleep.assert_called_once_with(opensearch_sync.BULK_RETRY_BASE_DELAY_SECONDS)
+        warning.assert_called_once()
+
+    @patch('src.planning.opensearch_sync.logger.warning')
+    @patch('src.planning.opensearch_sync.time.sleep')
+    @patch('src.planning.opensearch_sync.bulk')
+    def test_raises_after_max_connection_attempts(self, bulk, sleep, _warning):
+        from opensearchpy.exceptions import ConnectionTimeout
+
+        timeout = ConnectionTimeout('N/A', 'Read timed out', TimeoutError('timed out'))
+        bulk.side_effect = timeout
+
+        with self.assertRaises(ConnectionTimeout):
+            opensearch_sync._index_batch(object(), [{'id': 'stable-id'}])
+
+        self.assertEqual(bulk.call_count, opensearch_sync.BULK_MAX_ATTEMPTS)
+        self.assertEqual(
+            [call.args[0] for call in sleep.call_args_list],
+            [2, 4],
+        )
+
+
 class TestCreateIndex(unittest.TestCase):
     @patch('src.planning.opensearch_sync._client')
     def test_aborts_if_index_exists(self, client_factory):
@@ -151,6 +188,25 @@ class TestSyncRecords(unittest.TestCase):
         self.assertEqual(old_record_action['_source']['url'], 'https://example.org/3')
         self.assertNotIn('doi', old_record_action['_source'])
         self.assertNotIn('id', old_record_action['_source'])
+        _client.return_value.close.assert_called_once()
+
+    @patch('src.planning.opensearch_sync.PostgresConfig')
+    @patch('src.planning.opensearch_sync.bulk')
+    @patch('src.planning.opensearch_sync.psycopg.connect')
+    @patch('src.planning.opensearch_sync._client')
+    def test_resumes_after_checkpoint_and_saves_completed_pages(self, _client, connect, bulk, _postgres_config):
+        conn = connect.return_value.__enter__.return_value
+        conn.execute.return_value.fetchall.side_effect = [[make_row(3), make_row(4)], []]
+        bulk.side_effect = lambda client, actions: (len(list(actions)), [])
+        saved_checkpoints = []
+
+        indexed = opensearch_sync.sync_records(
+            'idx', 2, start_after_id='id-2', progress_callback=saved_checkpoints.append
+        )
+
+        self.assertEqual(indexed, 2)
+        self.assertEqual(conn.execute.call_args_list[0].args[1], ('id-2', 2))
+        self.assertEqual(saved_checkpoints, ['id-4'])
         _client.return_value.close.assert_called_once()
 
     def test_invalid_batch_size(self):

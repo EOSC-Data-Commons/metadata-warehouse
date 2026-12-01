@@ -10,11 +10,13 @@ Old records (written before the doi column was removed) are normalized to the st
 
 import json
 import logging
+import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import psycopg
 from opensearchpy import OpenSearch
+from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 from opensearchpy.helpers import bulk
 from psycopg.rows import dict_row
 
@@ -23,6 +25,9 @@ from config.postgres_config import PostgresConfig
 from utils.opensearch_utils import make_opensearch_document
 
 logger = logging.getLogger(__name__)
+
+BULK_MAX_ATTEMPTS = 3
+BULK_RETRY_BASE_DELAY_SECONDS = 2
 
 # <root>/src/planning/opensearch_sync.py -> <root>/config/opensearch_mapping.json (independent of the working directory)
 MAPPING_PATH = Path(__file__).resolve().parents[2] / 'config' / 'opensearch_mapping.json'
@@ -55,6 +60,8 @@ def _client() -> OpenSearch:
         hosts=[{'host': opensearch_config.host, 'port': opensearch_config.port}],
         http_auth=None,
         use_ssl=False,
+        # The default client timeout is 10 seconds, which is too short for some bulk requests.
+        timeout=60,
         logger=logger,
     )
 
@@ -116,7 +123,38 @@ def to_bulk_actions(sources: list[dict[str, Any]], index_name: str) -> list[dict
     return [{'_op_type': 'index', '_id': source['url'], '_index': index_name, '_source': source} for source in sources]
 
 
-def sync_records(index_name: str, batch_size: int) -> int:
+def _index_batch(client: OpenSearch, actions: list[dict[str, Any]]) -> int:
+    """Index one deterministic batch, retrying transient transport failures.
+
+    Document IDs are stable (the record URL), so replaying a batch after an ambiguous timeout
+    safely overwrites the same documents instead of creating duplicates.
+    """
+    for attempt in range(1, BULK_MAX_ATTEMPTS + 1):
+        try:
+            success, _ = bulk(client, actions)
+            return success
+        except OpenSearchConnectionError:
+            if attempt == BULK_MAX_ATTEMPTS:
+                raise
+            delay = BULK_RETRY_BASE_DELAY_SECONDS * (2 ** (attempt - 1))
+            logger.warning(
+                'OpenSearch bulk request failed (attempt %s/%s); retrying in %s seconds',
+                attempt,
+                BULK_MAX_ATTEMPTS,
+                delay,
+                exc_info=True,
+            )
+            time.sleep(delay)
+
+    raise RuntimeError('Unreachable bulk retry state')
+
+
+def sync_records(
+    index_name: str,
+    batch_size: int,
+    start_after_id: str = '',
+    progress_callback: Callable[[str], None] | None = None,
+) -> int:
     """Indexes all rows of the records table in OpenSearch, in batches of `batch_size` rows.
 
     The index must exist. Documents are indexed by id (the url), so running this again is harmless.
@@ -129,7 +167,7 @@ def sync_records(index_name: str, batch_size: int) -> int:
     client = _client()
     indexed = 0
     skipped = 0
-    last_id = ''  # smaller than every id
+    last_id = start_after_id  # smaller than every id when starting from the beginning
 
     try:
         # autocommit: no transaction stays open during the whole (long) sync
@@ -152,10 +190,14 @@ def sync_records(index_name: str, batch_size: int) -> int:
                         sources.append(source)
 
                 if sources:
-                    # raises BulkIndexError if documents are rejected, which fails the task
-                    success: int
-                    success, _ = bulk(client, to_bulk_actions(sources, index_name))
-                    indexed += success
+                    # BulkIndexError for rejected documents still fails the task. Transport
+                    # failures are retried by _index_batch with the same deterministic IDs.
+                    indexed += _index_batch(client, to_bulk_actions(sources, index_name))
+
+                # Save only after this page has been indexed (or skipped). If this write fails,
+                # replaying the page is safe because its document IDs are deterministic.
+                if progress_callback is not None:
+                    progress_callback(last_id)
 
                 logger.info(f'Synced up to record {last_id}: {indexed} documents indexed, {skipped} skipped')
     finally:
