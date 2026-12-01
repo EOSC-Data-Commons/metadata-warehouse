@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/EOSC-Data-Commons/metadata-warehouse/compare/v1.13.0...v1.14.0) (2026-12-01)
+
+
+### Features
+
+* **transform:** ship alembic migrations in the transformer image ([#229](https://github.com/EOSC-Data-Commons/metadata-warehouse/issues/229)) ([93b8229](https://github.com/EOSC-Data-Commons/metadata-warehouse/commit/93b82290100f089f8a2b77eecd17bab98924d89c))
+
 ## [1.13.0](https://github.com/EOSC-Data-Commons/metadata-warehouse/compare/v1.12.3...v1.13.0) (2026-11-30)
 
 
