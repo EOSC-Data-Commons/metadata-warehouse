@@ -60,9 +60,10 @@ def opensearch_sync_index() -> None:
         context = get_current_context()
         params = context['params']
         # Scope the checkpoint to this DAG run and index so a separate run cannot inherit stale progress.
-        checkpoint_key = 'warehouse_opensearch_sync_index_' + hashlib.sha256(
-            f'{context["run_id"]}:{params["index_name"]}'.encode()
-        ).hexdigest()
+        checkpoint_key = (
+            'warehouse_opensearch_sync_index_'
+            + hashlib.sha256(f'{context["run_id"]}:{params["index_name"]}'.encode()).hexdigest()
+        )
         start_after_id = Variable.get(checkpoint_key, default_var='')
         if start_after_id:
             print(f'Resuming {params["index_name"]} after record {start_after_id}')

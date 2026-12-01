@@ -132,7 +132,7 @@ def _index_batch(client: OpenSearch, actions: list[dict[str, Any]]) -> int:
     for attempt in range(1, BULK_MAX_ATTEMPTS + 1):
         try:
             success, _ = bulk(client, actions)
-            return success
+            return int(success)
         except OpenSearchConnectionError:
             if attempt == BULK_MAX_ATTEMPTS:
                 raise
