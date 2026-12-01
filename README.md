@@ -277,9 +277,12 @@ Trigger it from the UI ("Trigger DAG w/ config") with:
 - `index_name` (required, must NOT exist yet: if it exists the DAG run fails), `batch_size` (default `CELERY_BATCH_SIZE`),
   `embedding_dims` (default `EMBEDDING_DIMS`)
 
-`create_index` creates the index with `config/opensearch_mapping.json`, `sync_records` reads the table with keyset
-pagination (batches of `batch_size`, ordered by `records.id`) and bulk-indexes it. There is no resume: if the sync
-fails, delete the partial index and trigger the DAG again.
+`create_index` creates the index with `config/opensearch_mapping.json`, `plan_batches` splits the table into ranges of
+`records.id` (`batch_size` records each) and `sync_batch` bulk-indexes one range per mapped task. Batches are retried
+twice (documents are indexed by id, so this is safe). If a batch still fails, clear it in the Airflow UI: finished
+batches are not repeated. To start over, delete the index and trigger the DAG again.
+The number of batches must not exceed `AIRFLOW__CORE__MAX_MAP_LENGTH` (10000 in `docker-compose.yml`): raise
+`batch_size` for very large tables.
 
 #### Environment variables
 

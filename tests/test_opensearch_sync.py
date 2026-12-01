@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from src.planning import opensearch_sync
+from src.planning.batching import BatchRange
 
 
 def make_row(n, datacite_json='default'):
@@ -112,50 +113,77 @@ class TestCreateIndex(unittest.TestCase):
         client.close.assert_called_once()
 
 
-class TestSyncRecords(unittest.TestCase):
+class TestPlanBatches(unittest.TestCase):
     @patch('src.planning.opensearch_sync.PostgresConfig')
-    @patch('src.planning.opensearch_sync.bulk')
     @patch('src.planning.opensearch_sync.psycopg.connect')
-    @patch('src.planning.opensearch_sync._client')
-    def test_keyset_pagination_and_actions(self, _client, connect, bulk, _postgres_config):
-        # 5 rows, one without datacite_json, batch size 2 -> 3 batches, then an empty page ends the loop
-        pages = [
-            [make_row(1), make_row(2)],
-            [
-                make_row(3, datacite_json={'id': 'https://doi.org/10.1/x', 'doi': '10.1/x'}),
-                make_row(4, datacite_json=None),
-            ],
-            [make_row(5)],
-            [],
-        ]
+    def test_keyset_ranges(self, connect, _postgres_config):
+        # 5 ids, batch size 2 -> 3 ranges; an empty page (size 0) ends the loop
         conn = connect.return_value.__enter__.return_value
-        conn.execute.return_value.fetchall.side_effect = pages
-        bulk.side_effect = lambda client, actions: (len(list(actions)), [])
+        conn.execute.return_value.fetchone.side_effect = [
+            {'first_id': 'id-1', 'last_id': 'id-2', 'size': 2},
+            {'first_id': 'id-3', 'last_id': 'id-4', 'size': 2},
+            {'first_id': 'id-5', 'last_id': 'id-5', 'size': 1},
+            {'first_id': None, 'last_id': None, 'size': 0},
+        ]
 
-        indexed = opensearch_sync.sync_records('idx', 2)
-
-        self.assertEqual(indexed, 4)
-        # keyset: every query continues after the last id of the previous page
+        self.assertEqual(
+            opensearch_sync.plan_batches(2),
+            [BatchRange('id-1', 'id-2', 2), BatchRange('id-3', 'id-4', 2), BatchRange('id-5', 'id-5', 1)],
+        )
+        # every query continues after the last id of the previous range
         self.assertEqual(
             [call.args[1] for call in conn.execute.call_args_list],
             [('', 2), ('id-2', 2), ('id-4', 2), ('id-5', 2)],
         )
-        # the documents are the bulk actions of the transform (_id is the url)
-        first_actions = bulk.call_args_list[0].args[1]
-        self.assertEqual(first_actions[0]['_id'], 'https://example.org/1')
-        self.assertEqual(first_actions[0]['_index'], 'idx')
-        self.assertEqual(first_actions[0]['_source']['_repo'], 'REPO')
-        # an old record without url in datacite_json is indexed with the url of the column as _id
-        old_record_action = bulk.call_args_list[1].args[1][0]
-        self.assertEqual(old_record_action['_id'], 'https://example.org/3')
-        self.assertEqual(old_record_action['_source']['url'], 'https://example.org/3')
-        self.assertNotIn('doi', old_record_action['_source'])
-        self.assertNotIn('id', old_record_action['_source'])
-        _client.return_value.close.assert_called_once()
+
+    @patch('src.planning.opensearch_sync.PostgresConfig')
+    @patch('src.planning.opensearch_sync.psycopg.connect')
+    def test_empty_table(self, connect, _postgres_config):
+        conn = connect.return_value.__enter__.return_value
+        conn.execute.return_value.fetchone.return_value = {'first_id': None, 'last_id': None, 'size': 0}
+
+        self.assertEqual(opensearch_sync.plan_batches(2), [])
 
     def test_invalid_batch_size(self):
         with self.assertRaises(ValueError):
-            opensearch_sync.sync_records('idx', 0)
+            opensearch_sync.plan_batches(0)
+
+
+class TestSyncBatch(unittest.TestCase):
+    @patch('src.planning.opensearch_sync.PostgresConfig')
+    @patch('src.planning.opensearch_sync.bulk')
+    @patch('src.planning.opensearch_sync.psycopg.connect')
+    @patch('src.planning.opensearch_sync._client')
+    def test_reads_range_and_indexes(self, _client, connect, bulk, _postgres_config):
+        conn = connect.return_value.__enter__.return_value
+        conn.execute.return_value.fetchall.return_value = [
+            make_row(1),
+            make_row(2, datacite_json=None),
+            make_row(3, datacite_json={'id': 'https://doi.org/10.1/x', 'doi': '10.1/x'}),
+        ]
+        bulk.side_effect = lambda client, actions: (len(list(actions)), [])
+
+        indexed = opensearch_sync.sync_batch('idx', 'id-1', 'id-3')
+
+        self.assertEqual(indexed, 2)
+        self.assertEqual(conn.execute.call_args.args[1], ('id-1', 'id-3'))
+        actions = bulk.call_args.args[1]
+        self.assertEqual([a['_id'] for a in actions], ['https://example.org/1', 'https://example.org/3'])
+        self.assertEqual(actions[0]['_index'], 'idx')
+        self.assertNotIn('doi', actions[1]['_source'])
+        _client.return_value.close.assert_called_once()
+
+    @patch('src.planning.opensearch_sync.PostgresConfig')
+    @patch('src.planning.opensearch_sync.bulk')
+    @patch('src.planning.opensearch_sync.psycopg.connect')
+    @patch('src.planning.opensearch_sync._client')
+    def test_empty_range_indexes_nothing(self, _client, connect, bulk, _postgres_config):
+        connect.return_value.__enter__.return_value.execute.return_value.fetchall.return_value = []
+
+        self.assertEqual(opensearch_sync.sync_batch('idx', 'a', 'b'), 0)
+
+        bulk.assert_not_called()
+        _client.return_value.close.assert_called_once()
 
 
 if __name__ == '__main__':
