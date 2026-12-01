@@ -7,7 +7,8 @@ from sqlalchemy import engine_from_config, pool
 from alembic import context
 
 load_dotenv()
-USER = os.environ.get('POSTGRES_ADMIN')
+# POSTGRES_USER is what the transformer service itself is configured with
+USER = os.environ.get('POSTGRES_ADMIN') or os.environ.get('POSTGRES_USER')
 pg_user = USER if USER else 'postgres'
 
 PW = os.environ.get('POSTGRES_PASSWORD')
