@@ -244,9 +244,9 @@ def format_buckets(counts: dict[str, Any], percent: str | None) -> str:
 def format_endpoint(stats: dict[str, Any]) -> str:
     lines = [
         f'{stats["code"]}  {stats["harvest_url"]}' + ('' if stats['supported'] else '  (file extractor: unsupported)'),
-        f'  records: {stats["records"]}, with additional_metadata: {stats["with_additional_metadata"]}',
-        f'  records with files: {stats["records_with_files"]} '
-        f'({_percent(stats["records_with_files"], stats["records"])}), file rows: {stats["file_rows"]}',
+        f'  records: {stats["records"]}, with additional_metadata: {stats["with_additional_metadata"]} '
+        f'({_percent(stats["with_additional_metadata"], stats["records"])})',
+        f'  records with files: {stats["records_with_files"]}, file rows: {stats["file_rows"]}',
         '  ' + format_buckets(stats, possible_sync_issue_percent([stats])),
     ]
     if stats['samples']:
@@ -259,13 +259,14 @@ def format_report(results: list[dict[str, Any]], only_possible_sync_issues: bool
     """Report of all endpoints and the total. With `only_possible_sync_issues` only the endpoints that have some."""
     shown = [stats for stats in results if has_possible_sync_issues(stats)] if only_possible_sync_issues else results
 
-    keys = ('records', 'records_with_files', 'file_rows', *BUCKETS)
+    keys = ('records', 'with_additional_metadata', 'records_with_files', 'file_rows', *BUCKETS)
     total = {key: sum(stats[key] for stats in results) for key in keys}
     blocks = [format_endpoint(stats) for stats in shown] or ['No endpoint with possible sync issues']
     blocks.append(
         f'TOTAL ({len(results)} endpoints): records: {total["records"]}, '
-        f'records with files: {total["records_with_files"]} '
-        f'({_percent(total["records_with_files"], total["records"])}), file rows: {total["file_rows"]}, '
+        f'with additional_metadata: {total["with_additional_metadata"]} '
+        f'({_percent(total["with_additional_metadata"], total["records"])}), '
+        f'records with files: {total["records_with_files"]}, file rows: {total["file_rows"]}, '
         + format_buckets(total, possible_sync_issue_percent(results))
     )
 
