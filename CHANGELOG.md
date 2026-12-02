@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.1](https://github.com/EOSC-Data-Commons/metadata-warehouse/compare/v1.14.0...v1.14.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **dabar:** fix dabar set name ([#233](https://github.com/EOSC-Data-Commons/metadata-warehouse/issues/233)) ([52cb5a4](https://github.com/EOSC-Data-Commons/metadata-warehouse/commit/52cb5a4d6f34e63185c7c56b90ff3de04527fcc2))
+
 ## [1.14.0](https://github.com/EOSC-Data-Commons/metadata-warehouse/compare/v1.13.0...v1.14.0) (2026-12-01)
 
 
