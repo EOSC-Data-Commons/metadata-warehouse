@@ -267,7 +267,11 @@ class TestReport(unittest.TestCase):
         self.assertIn('ZENODO  https://example.org/oai', report)
         self.assertIn('MDDB  https://mdposit.example/v2', report)
         self.assertIn('examples of possible_sync_issue: x', report)
-        self.assertIn('TOTAL (2 endpoints): records: 2, records with files: 1 (50.0%), file rows: 1', report)
+        self.assertIn(
+            'TOTAL (2 endpoints): records: 2, with additional_metadata: 2 (100.0%), '
+            'records with files: 1, file rows: 1',
+            report,
+        )
         # 1 of 2 records with additional_metadata (total), 1 of 1 (MDDB), 0 of 1 (ZENODO)
         self.assertIn('possible_sync_issue: 1 (50.0% of records with additional_metadata)', report)
         self.assertIn('possible_sync_issue: 1 (100.0% of records with additional_metadata)', report)
@@ -334,6 +338,31 @@ class TestReport(unittest.TestCase):
         )
         # SWISS is left out of the total: 1 of 2, not 2 of 3
         self.assertEqual(fsc.possible_sync_issue_percent([swiss_stats, other_stats]), '50.0%')
+
+    def test_additional_metadata_percentage_is_of_all_records(self):
+        endpoint = make_endpoint()
+        stats = fsc.new_stats(endpoint)
+        records = [
+            {'record_identifier': 'a', 'has_additional_metadata': True},
+            {'record_identifier': 'b', 'has_additional_metadata': False},
+            {'record_identifier': 'c', 'has_additional_metadata': False},
+            {'record_identifier': 'd', 'has_additional_metadata': False},
+        ]
+        fsc.update_stats(stats, endpoint, records, {'a': 1}, 10)
+
+        report = fsc.format_report([stats], only_possible_sync_issues=False)
+
+        # 1 of 4 records, independent of the file rows (the sync status)
+        self.assertIn('records: 4, with additional_metadata: 1 (25.0%)', report)
+        self.assertIn('records with files: 1, file rows: 1', report)
+        self.assertIn(
+            'TOTAL (1 endpoints): records: 4, with additional_metadata: 1 (25.0%), records with files: 1', report
+        )
+
+    def test_additional_metadata_percentage_without_records(self):
+        stats = fsc.new_stats(make_endpoint())
+
+        self.assertIn('records: 0, with additional_metadata: 0 (n/a)', fsc.format_endpoint(stats))
 
     def test_unsupported_provider_is_marked(self):
         endpoint = make_endpoint(code='PANOSC', supported=False)
