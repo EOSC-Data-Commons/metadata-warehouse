@@ -168,18 +168,14 @@ def transform_filemetadata_batch_impl(resources: TransformFilemetadata, batch: l
 
                     # remove duplicates
                     # TODO: use datahugger release with https://github.com/EOSC-Data-Commons/datahugger-ng/pull/153
-                    deduplicated_files: list[FileEntry] = []
+                    deduplicated_files: dict[str, FileEntry] = dict()
                     for file in mddr_files:
-                        found = False
-                        for ele in deduplicated_files:
-                            if ele.filename == file.filename:
-                                found = True
-                                break
+                        if file.filename and file.filename not in deduplicated_files:
+                            deduplicated_files[file.filename] = file
 
-                        if not found:
-                            deduplicated_files.append(file)
-
-                    file_meta = [resources.make_file_entry(harvest_event, entry) for entry in deduplicated_files]
+                    file_meta = [
+                        resources.make_file_entry(harvest_event, entry) for entry in deduplicated_files.values()
+                    ]
 
                     files.extend(file_meta)
 

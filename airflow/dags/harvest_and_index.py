@@ -91,6 +91,7 @@ def harvest_and_index() -> None:
         settings = HarvesterSettings(
             WAREHOUSE_API_URL=os.environ['WAREHOUSE_API_URL'],
             LOG_DIR='/tmp/harvester-logs',  # only used if setup_logs=True
+            USER_AGENT_ADDRESS=os.environ['USER_AGENT_ADDRESS'],
         )
         # setup_logs=False: keep Airflow's logging, so the crawler logs end up in the task log
         success = run_harvest(url, settings=settings, setup_logs=False)
