@@ -46,3 +46,12 @@ services:
     frontend:
         ports:
             - "127.0.0.1:3000:3000"
+
+    # Uncommnet to build coordinator locally on Apple silicon.
+    # First clone the req-packager repository here.
+    # git clone https://github.com/EOSC-Data-Commons/req-packager.git
+    # 
+    # coordinator:
+    #     build:
+    #         context: ./req-packager
+    #         dockerfile: Dockerfile
