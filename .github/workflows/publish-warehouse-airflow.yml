@@ -60,6 +60,7 @@ jobs:
           platforms: linux/amd64
           load: true
           pull: true
+          no-cache: true
           tags: airflow-test:ci
           # empty on tag pushes and when the input is blank -> the Dockerfile default applies
           build-args: |
@@ -88,6 +89,7 @@ jobs:
           file: docker/airflow/Dockerfile
           platforms: linux/amd64,linux/arm64/v8
           push: true
+          no-cache: true
           provenance: mode=max
           sbom: true
           build-args: |
