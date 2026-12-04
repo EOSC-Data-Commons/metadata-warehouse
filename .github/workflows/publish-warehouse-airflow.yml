@@ -10,6 +10,9 @@ on:
       harvester_ref:
         description: 'Override the metadata-crawlers ref (default: the pin in the Dockerfile)'
         required: false
+      toolmeta_ref:
+        description: 'Override the toolmeta-harvester ref (default: the pin in the Dockerfile)'
+        required: false
   push:
     tags: [ "v*.*.*" ]
 
@@ -59,7 +62,9 @@ jobs:
           pull: true
           tags: airflow-test:ci
           # empty on tag pushes and when the input is blank -> the Dockerfile default applies
-          build-args: ${{ inputs.harvester_ref && format('HARVESTER_REF={0}', inputs.harvester_ref) || '' }}
+          build-args: |
+            ${{ inputs.harvester_ref && format('HARVESTER_REF={0}', inputs.harvester_ref) || '' }}
+            ${{ inputs.toolmeta_ref && format('TOOLMETA_REF={0}', inputs.toolmeta_ref) || '' }}
           cache-from: type=gha,scope=amd64
           cache-to: type=gha,mode=max,scope=amd64
 
@@ -85,7 +90,9 @@ jobs:
           push: true
           provenance: mode=max
           sbom: true
-          build-args: ${{ inputs.harvester_ref && format('HARVESTER_REF={0}', inputs.harvester_ref) || '' }}
+          build-args: |
+            ${{ inputs.harvester_ref && format('HARVESTER_REF={0}', inputs.harvester_ref) || '' }}
+            ${{ inputs.toolmeta_ref && format('TOOLMETA_REF={0}', inputs.toolmeta_ref) || '' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: |
