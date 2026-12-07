@@ -217,20 +217,20 @@ wheels = [
 
 [[package]]
 name = "datahugger-ng"
-version = "0.6.9"
+version = "0.6.10"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/79/23/0a943ea9f5fd90722f27a2694788486a42c7eb0b4d182f675086b573e332/datahugger_ng-0.6.9-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:830b014d27a130256f3433f88da3655af06e9044ee2975e25c14fb2dd0e0197f", size = 4360695, upload-time = "2026-10-21T08:25:17.442Z" },
-    { url = "https://files.pythonhosted.org/packages/1a/b8/03993002ba052cc80f451b45ca5eb3635f8c0346614fad759104b772ba13/datahugger_ng-0.6.9-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:60e3754ce36a2a834b84150d38c04d8781265df8760fbda8215f15801af530f2", size = 7186243, upload-time = "2026-10-21T08:25:08.431Z" },
-    { url = "https://files.pythonhosted.org/packages/6f/29/c6de240239a5e39a799b420b9dff6ab6ad01cff4f5600f068834e382d565/datahugger_ng-0.6.9-cp310-abi3-manylinux_2_28_armv7l.whl", hash = "sha256:264ff29e20150dd6c1c736a0a02e2d6c093ea43ea7db9980b797a0c6ed80f81e", size = 6107175, upload-time = "2026-10-21T08:25:10.077Z" },
-    { url = "https://files.pythonhosted.org/packages/60/d3/7a8d959793451d7d325c26ce3078143b850df4bfdc42622c16dcd8bcc627/datahugger_ng-0.6.9-cp310-abi3-manylinux_2_28_i686.whl", hash = "sha256:62952803282ed6ed945a13d27615bd96c692dbe181817fd18c98a353635e5af2", size = 6442393, upload-time = "2026-10-21T08:25:13.519Z" },
-    { url = "https://files.pythonhosted.org/packages/28/65/e6f1c1be1a9588f69e368aa352ed0853a592d3ce66faac03676d86f6f51a/datahugger_ng-0.6.9-cp310-abi3-manylinux_2_28_ppc64le.whl", hash = "sha256:0744ea61fb972cf15c976481012475d1dddab43b48492026903cae06c21e3e38", size = 7308909, upload-time = "2026-10-21T08:25:11.818Z" },
-    { url = "https://files.pythonhosted.org/packages/30/ba/a829d7785a5951a6675b0bdec1bb61beb1d6894fcffb246ba594cfa9c389/datahugger_ng-0.6.9-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:84cb02c2a5cafb4b53b7240c3c7721feafebc77e1dace576f77833d233dd256c", size = 6525858, upload-time = "2026-10-21T08:25:15.571Z" },
-    { url = "https://files.pythonhosted.org/packages/5a/dc/05748d209fb0f6366d2df2727467666b87600d4fd406692a6cc8d9586222/datahugger_ng-0.6.9-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:2294c7f8afad82a3c9d957c396c3db2b8c1fc4ae9c08600a5e50f596491bdc47", size = 7537183, upload-time = "2026-10-21T08:25:18.919Z" },
-    { url = "https://files.pythonhosted.org/packages/28/11/d6233c7e8e6bfd95116050fd0a9a04107de662037538e5e0325d200048a1/datahugger_ng-0.6.9-cp310-abi3-musllinux_1_2_armv7l.whl", hash = "sha256:a1f23f67f344d4d6b4b6c6e0a2e7ac4f82ccfa3fc7d9e503e0e577d7d59b0efa", size = 6318505, upload-time = "2026-10-21T08:25:20.753Z" },
-    { url = "https://files.pythonhosted.org/packages/36/e5/e83551c1edbd049fe7328bc3ce19850f216a4dfd08136d2bf217c1cbc910/datahugger_ng-0.6.9-cp310-abi3-musllinux_1_2_i686.whl", hash = "sha256:759bbd149a8f7274577786adb5c0055f675cecd4bb028a9a8733f6a32395b385", size = 6911508, upload-time = "2026-10-21T08:25:22.215Z" },
-    { url = "https://files.pythonhosted.org/packages/99/05/9151381b236c80c7f1755e3b00d056b7fe2e092b4b9912c34bdb8c2930f3/datahugger_ng-0.6.9-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:01740da8f42e9e0ab508dec4c5008f3a789097f81e52f991accfb486d14bbdde", size = 7383834, upload-time = "2026-10-21T08:25:23.792Z" },
-    { url = "https://files.pythonhosted.org/packages/ee/50/9fed226a129353c02d419e5963a933e8b4f1fcb22744fbfc1c790b968475/datahugger_ng-0.6.9-cp310-abi3-win_amd64.whl", hash = "sha256:5f4a44e0387ecd1617e543ace9a9ef43dfd8865aee47ddff02673a96f9a90daa", size = 3895032, upload-time = "2026-10-21T08:25:25.302Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/62/50cecd49858234094436e5cdd7b7eea43f51675c4f77b628a83fed838c8e/datahugger_ng-0.6.10-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:fa2d64a7030465247362360cbdacd9d46ff34e7b0bd6314220203f6a6bbe3b22", size = 4362929, upload-time = "2026-12-03T12:40:50.217Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/d7/1dd50b2fbede936b72c67535da1bb5661faa63a3485b8efaa5c67f5f9da6/datahugger_ng-0.6.10-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:35af0e313b2a2a993f5720edd63c8402cf754394269c76c151200adbbfde4fd6", size = 7186647, upload-time = "2026-12-03T12:40:42.643Z" },
+    { url = "https://files.pythonhosted.org/packages/63/1e/cadbc771a4cba64a5b5f37355f9af66c9d7a01a67fb84cb1501949e95d56/datahugger_ng-0.6.10-cp310-abi3-manylinux_2_28_armv7l.whl", hash = "sha256:c4ae14b52576acd76810973411aaa7d6f51e06c1078791929e9bc8c3818f6cd7", size = 6093799, upload-time = "2026-12-03T12:40:44.314Z" },
+    { url = "https://files.pythonhosted.org/packages/29/8a/1af9178572f3ca42dc79ac81689cb6505a13a6c75433c52cf5d9f6147048/datahugger_ng-0.6.10-cp310-abi3-manylinux_2_28_i686.whl", hash = "sha256:183406489f7b71ff6ace18ee4ce7587b99e39c28c174b744e075203325b7860b", size = 6428141, upload-time = "2026-12-03T12:40:47.314Z" },
+    { url = "https://files.pythonhosted.org/packages/24/41/0b76be83a664c0cf4733139d8641e210d30267097998111fb3c5c6551dd0/datahugger_ng-0.6.10-cp310-abi3-manylinux_2_28_ppc64le.whl", hash = "sha256:dd1de14f659aae7e2fde5d228610369383273c2ee80da4de0e113a4c5ccf6e8f", size = 7306631, upload-time = "2026-12-03T12:40:45.826Z" },
+    { url = "https://files.pythonhosted.org/packages/a9/e4/d1fff0fcefa1d1d4f2ff813081f9c5ed5685cc9a525b7d4ba3b3faee22cf/datahugger_ng-0.6.10-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:85559699a3468eeab583618ef14cf2108f0c05102ebe0bed377ff683dacbb4c0", size = 6523365, upload-time = "2026-12-03T12:40:48.863Z" },
+    { url = "https://files.pythonhosted.org/packages/e5/ac/bd15013a432c8ef8afb9779a01c2c98e2fe388839573b4d2b12ffef6f180/datahugger_ng-0.6.10-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:7ee8338f60578b02d0a7a602541d02172f97367256a5d5487702a4f0e9e77917", size = 7536918, upload-time = "2026-12-03T12:40:51.72Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/fa/416582d9fcf8849e0d8529cb621f95b9576c6e50d8240ef9607e394b58e9/datahugger_ng-0.6.10-cp310-abi3-musllinux_1_2_armv7l.whl", hash = "sha256:7ca6cf7a6080a1d9416750dcd59eb20ef7a39cc63b952555f8bd40308e8f453d", size = 6304372, upload-time = "2026-12-03T12:40:53.157Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/9c/4b16ed12e2c6edffe05a0367ed9e9821433d30cbff41ab4f09811a78c191/datahugger_ng-0.6.10-cp310-abi3-musllinux_1_2_i686.whl", hash = "sha256:3aab1d33043d295475d3f332d8616661c55793ef569b918279569528fc0ae2b6", size = 6891913, upload-time = "2026-12-03T12:40:54.745Z" },
+    { url = "https://files.pythonhosted.org/packages/65/dd/730e1b301f19eb8460dc8f2bb051eb20a88276778b331d089f4619ae937d/datahugger_ng-0.6.10-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:c306dcb6096793416db184437a5b0c046ab807ba4b9102613cf9f815fb85ec0a", size = 7382962, upload-time = "2026-12-03T12:40:56.289Z" },
+    { url = "https://files.pythonhosted.org/packages/bf/43/f266286e40111146a31c4f0fa44683640be259ebf936db9247ebd4f619c7/datahugger_ng-0.6.10-cp310-abi3-win_amd64.whl", hash = "sha256:515f716ad717490da3790b97c5ab5ba19b24a3ec59dfbb64b28847ee1b1acf1a", size = 3894800, upload-time = "2026-12-03T12:40:57.97Z" },
 ]
 
 [[package]]
@@ -1030,7 +1030,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.18.4" },
-    { name = "datahugger-ng", specifier = ">=0.6.9" },
+    { name = "datahugger-ng", specifier = ">=0.6.10" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.135.1" },
     { name = "fastembed", specifier = ">=0.7.4" },
     { name = "jsonschema", specifier = ">=4.26.0" },
