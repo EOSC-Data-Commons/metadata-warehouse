@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.15.0](https://github.com/EOSC-Data-Commons/metadata-warehouse/compare/v1.14.1...v1.15.0) (2026-12-07)
+
+
+### Features
+
+* **env.template:** add optional GitHub API key for Tool Harvester ([#238](https://github.com/EOSC-Data-Commons/metadata-warehouse/issues/238)) ([13bad71](https://github.com/EOSC-Data-Commons/metadata-warehouse/commit/13bad71fed3364633f49b5694d100548db763081))
+* **file metadata:** add file metadata for MDDB ([#205](https://github.com/EOSC-Data-Commons/metadata-warehouse/issues/205)) ([1c6fdf3](https://github.com/EOSC-Data-Commons/metadata-warehouse/commit/1c6fdf36abc24d6b61f283dac3e561b7dca85b4c))
+
 ## [1.14.1](https://github.com/EOSC-Data-Commons/metadata-warehouse/compare/v1.14.0...v1.14.1) (2026-12-02)
 
 
