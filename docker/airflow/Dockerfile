@@ -9,6 +9,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 USER airflow
 
+# Default TOOLMETA_REF this is overriden from docker compose. It is defined in the .env file.
+ARG TOOLMETA_REF=staging
 
 COPY docker/airflow/requirements.txt /tmp/requirements.in
 
