@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.1](https://github.com/EOSC-Data-Commons/metadata-warehouse/compare/v1.15.0...v1.15.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **mdposit:** fix download urls ([#242](https://github.com/EOSC-Data-Commons/metadata-warehouse/issues/242)) ([425d6a4](https://github.com/EOSC-Data-Commons/metadata-warehouse/commit/425d6a434521061d75e508de6898d69e9336ea80))
+
 ## [1.15.0](https://github.com/EOSC-Data-Commons/metadata-warehouse/compare/v1.14.1...v1.15.0) (2026-12-07)
 
 
