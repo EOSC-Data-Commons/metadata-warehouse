@@ -162,7 +162,9 @@ def transform_filemetadata_batch_impl(resources: TransformFilemetadata, batch: l
                     files.extend(resources.collect_files(harvest_event, ds_dasch))
 
                 elif harvest_event.code == ProviderCode.MDDB:
-                    ds_mddb = MdpositJsonSrcDataset(harvest_event.record_identifier.split('/')[-1], harvest_event.additional_metadata)
+                    ds_mddb = MdpositJsonSrcDataset(
+                        harvest_event.record_identifier.split('/')[-1], harvest_event.additional_metadata
+                    )
 
                     mddr_files = [file for file in ds_mddb.crawl_file()]
 
