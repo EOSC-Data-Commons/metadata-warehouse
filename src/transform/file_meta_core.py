@@ -6,6 +6,7 @@ from typing import Any
 
 import psycopg
 from datahugger import (
+    CernJsonSrcDataset,
     DabarXmlSrcDataset,
     DaschJsonSrcDataset,
     Dataset,
@@ -14,7 +15,6 @@ from datahugger import (
     HalJsonSrcDataset,
     MdpositJsonSrcDataset,
     ZenodoJsonSrcDataset,
-    CernJsonSrcDataset,
     ZipEntry,
     resolve,
 )
@@ -48,7 +48,13 @@ class TransformFilemetadata:
         if not file.checksum:
             return None, None
 
-        algo = file.checksum[0][0].upper().replace('SHA1', 'SHA-1').replace('SHA256', 'SHA-256').replace('ADLER32', 'ADLER-32')
+        algo = (
+            file.checksum[0][0]
+            .upper()
+            .replace('SHA1', 'SHA-1')
+            .replace('SHA256', 'SHA-256')
+            .replace('ADLER32', 'ADLER-32')
+        )
         value = file.checksum[0][1]
         return algo, value
 
