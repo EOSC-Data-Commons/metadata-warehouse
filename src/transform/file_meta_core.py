@@ -32,7 +32,7 @@ class ProviderCode(str, Enum):
     DASCH = 'DASCH'
     FINBIF = 'FINBIF'
     MDDB = 'MDDB'
-
+    CERN = 'CERN'
 
 logger = logging.getLogger(__name__)
 
