@@ -21,7 +21,6 @@ POSTGRES_PORT_HOST = int(os.environ.get('POSTGRES_PORT_HOST') or 5432)
 OPENSEARCH_ADDRESS_HOST = os.environ.get('OPENSEARCH_ADDRESS_HOST') or '127.0.0.1'
 OPENSEARCH_PORT_HOST = int(os.environ.get('OPENSEARCH_PORT_HOST') or 9200)
 TEST_DATASET_DB = 'testdatasetdb'
-TEST_FILE_DB = 'testfiledb'
 TEST_INDEX = 'test_index'
 EMBEDDING_DIMS = os.environ.get('EMBEDDING_DIMS')
 
@@ -116,8 +115,7 @@ def reset_db(name: str, path: str):
                 cursor.execute(sql_statements)
 
     # Use Alembic to upgrade database to latest version
-    # TODO: Hardcoded to only apply to (test)datasetdb. If needed, work out how
-    # to use separate versioning for filedb
+    # TODO: Hardcoded to only apply to (test)datasetdb.
 
     if path == 'datasetdb':
         # Don't show alembic INFO messages
@@ -137,11 +135,6 @@ def reset_db(name: str, path: str):
 @pytest.fixture
 def reset_dataset_db():
     reset_db(TEST_DATASET_DB, 'datasetdb')
-
-
-@pytest.fixture
-def reset_file_db():
-    reset_db(TEST_FILE_DB, 'filedb')
 
 
 @pytest.fixture
@@ -222,13 +215,13 @@ def run_dag():
     return _run_dag
 
 
-def test_health(api_client, reset_dataset_db, reset_file_db):
+def test_health(api_client, reset_dataset_db):
     resource = api_client.get('/health')
     assert resource.status_code == 200
     assert resource.json()['status'] == 'ok'
 
 
-def test_get_config(api_client, reset_dataset_db, reset_file_db):
+def test_get_config(api_client, reset_dataset_db):
     response = api_client.get('/config')
 
     assert response.status_code == 200
@@ -353,7 +346,7 @@ def test_should_be_harvested_flag(api_client, reset_dataset_db, reset_index):
 
 
 def test_create_and_close_harvest_run(
-    api_client, airflow_client, run_dag, reset_dataset_db, reset_file_db, reset_index, postgres_client
+    api_client, airflow_client, run_dag, reset_dataset_db, reset_index, postgres_client
 ):
     # create a new harvest run
     res_create = api_client.post('/harvest_run', json={'harvest_url': 'https://demo.onedata.org/oai_pmh'})
@@ -512,7 +505,7 @@ def _create_and_close_harvest_run(
     return {'run_id': create_response['id']}
 
 
-def test_zenodo_dependency_without_hal(api_client, reset_dataset_db, reset_file_db, reset_index):
+def test_zenodo_dependency_without_hal(api_client, reset_dataset_db, reset_index):
     """
     Try to harvest Zenodo with having harvested HAL first.
     This should fail since Zenodo depends on HAL.
@@ -526,7 +519,7 @@ def test_zenodo_dependency_without_hal(api_client, reset_dataset_db, reset_file_
     )
 
 
-def test_zenodo_dependency_master_set_identifiers(api_client, reset_dataset_db, reset_file_db, reset_index):
+def test_zenodo_dependency_master_set_identifiers(api_client, reset_dataset_db, reset_index):
     """
     Zenodo's endpoint config depends on HAL as a master set. When opening a
     Zenodo harvest run, the response should list Zenodo-referenced DOIs found
@@ -601,7 +594,7 @@ def test_zenodo_dependency_master_set_identifiers(api_client, reset_dataset_db, 
     assert '10.5281/zenodo.111' not in identifiers_2
 
 
-def test_deduplication(api_client, airflow_client, run_dag, reset_dataset_db, reset_file_db, postgres_client):
+def test_deduplication(api_client, airflow_client, run_dag, reset_dataset_db, postgres_client):
     with open('e2e/test_data/dans.xml') as f:
         xml = f.read()
     with open('e2e/test_data/dans_additional.json') as f:

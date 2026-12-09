@@ -1,6 +1,5 @@
 import json
 import logging
-import os
 from enum import Enum
 from typing import Any
 
@@ -39,8 +38,7 @@ logger = logging.getLogger(__name__)
 
 class TransformFilemetadata:
     def __init__(self) -> None:
-        # TODO: how to configure DB and not hard code?
-        self.postgres_config = PostgresConfig(db=os.environ.get('FILE_DB'))
+        self.postgres_config = PostgresConfig()
 
     def parse_checksum(self, file: FileEntry | ZipEntry) -> tuple[str | None, str | None]:
         if not file.checksum:
@@ -55,7 +53,7 @@ class TransformFilemetadata:
         checksum_type, checksum_value = self.parse_checksum(file)
 
         return (
-            harvest_event.harvest_url,
+            harvest_event.endpoint_id,
             harvest_event.record_identifier,
             file.file_identifier or file.filename,
             file.filename or file.file_identifier,
@@ -76,7 +74,7 @@ class TransformFilemetadata:
         checksum_type, checksum_value = self.parse_checksum(zip_file)
 
         return (
-            harvest_event.harvest_url,
+            harvest_event.endpoint_id,
             harvest_event.record_identifier,
             harvest_event.record_identifier,
             harvest_event.record_identifier,
@@ -196,7 +194,7 @@ def transform_filemetadata_batch_impl(resources: TransformFilemetadata, batch: l
 
                     files.append(
                         (
-                            harvest_event.harvest_url,
+                            harvest_event.endpoint_id,
                             harvest_event.record_identifier,
                             key,
                             archive_id,
@@ -228,19 +226,19 @@ def transform_filemetadata_batch_impl(resources: TransformFilemetadata, batch: l
                 continue
             success += 1
 
-            # Delete existing file entries for this endpoint and endpoint
+            # Delete existing file entries for this record (endpoint_id and record_identifier)
             # A new version could provide fewer files
             cur.execute(
                 """
                 DELETE FROM record_files
-                WHERE harvest_url = %s AND record_identifier = %s
+                WHERE endpoint_id = %s AND record_identifier = %s
                 """,
-                (harvest_event.harvest_url, harvest_event.record_identifier),
+                (harvest_event.endpoint_id, harvest_event.record_identifier),
             )
 
             sql = """
                         INSERT INTO record_files (
-                            harvest_url,
+                            endpoint_id,
                             record_identifier,
                             file_identifier,
                             file_name,

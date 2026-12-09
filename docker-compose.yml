@@ -78,7 +78,6 @@ x-airflow-warehouse-env: &airflow-warehouse-env
     POSTGRES_USER: "${POSTGRES_ADMIN}"
     POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
     POSTGRES_DB: "${POSTGRES_DB}"
-    FILE_DB: "${FILE_DB}"
     POSTGRES_ADDRESS_DOCKER: "${POSTGRES_ADDRESS_DOCKER}"
     POSTGRES_PORT_DOCKER: "${POSTGRES_PORT_DOCKER}"
     OPENSEARCH_ADDRESS_DOCKER: "${OPENSEARCH_ADDRESS_DOCKER}"
@@ -267,7 +266,8 @@ services:
             POSTGRES_DB: "${POSTGRES_DB}"
             POSTGRES_ADDRESS_DOCKER: "${POSTGRES_ADDRESS_DOCKER}"
             POSTGRES_PORT_DOCKER: "${POSTGRES_PORT_DOCKER}"
-            FILE_DB: "${FILE_DB}"
+            # record_files moved from the file DB to the dataset DB
+            FILE_DB: "${POSTGRES_DB}"
             TOOL_REGISTRY_API: "https://dev.tools-registry.eosc-data-commons.eu/api/v1"
         networks:
             - warehouse-backend
