@@ -29,10 +29,12 @@ def upgrade() -> None:
     op.execute("CREATE TYPE file_identifier_type AS ENUM ('DOI', 'URL', 'URN', 'HANDLE', 'ARK')")
     op.execute("CREATE TYPE identifier_granularity_level AS ENUM ('Dataset')")
     op.execute("CREATE TYPE checksum_algorithm AS ENUM ('MD5', 'SHA-1', 'SHA-256', 'ADLER-32')")
+    op.execute("COMMENT ON TYPE file_identifier_type IS 'Type of the identifier of a file'")
     op.execute(
         "COMMENT ON TYPE identifier_granularity_level IS "
         "'Granularity level of a file identifier; extend as new levels are encountered'"
     )
+    op.execute("COMMENT ON TYPE checksum_algorithm IS 'Algorithm of the checksum of a file'")
 
     op.execute("""
         CREATE TABLE record_files (
@@ -41,6 +43,7 @@ def upgrade() -> None:
             record_identifier TEXT NOT NULL,
             file_identifier TEXT NOT NULL,
             file_name TEXT NOT NULL,
+            path TEXT,
             file_information_method TEXT,
             identifier_type file_identifier_type NOT NULL,
             identifier_granularity identifier_granularity_level NOT NULL DEFAULT 'Dataset',
@@ -78,6 +81,7 @@ def upgrade() -> None:
         ),
         ('file_identifier', 'Source-assigned identifier for the file'),
         ('file_name', 'Name of the file'),
+        ('path', 'Path of the file'),
         ('file_information_method', 'Method used to get file information'),
         ('identifier_type', 'Type of identifier for this file: DOI, URL, URN, etc.'),
         ('identifier_granularity', 'Granularity level of the identifier (e.g., Dataset)'),
@@ -89,6 +93,8 @@ def upgrade() -> None:
         ('download_url', 'URL for downloading the file'),
         ('file_created_at', 'Timestamp when the file was originally created at the source'),
         ('file_last_modified_at', 'Timestamp when the file was last modified at the source'),
+        ('created_at', 'Timestamp when the row was created in the warehouse'),
+        ('updated_at', 'Timestamp when the row was last updated in the warehouse'),
     ):
         op.execute(f"COMMENT ON COLUMN record_files.{column} IS '{comment}'")
 
