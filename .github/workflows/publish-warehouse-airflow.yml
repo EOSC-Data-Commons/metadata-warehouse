@@ -10,6 +10,9 @@ on:
       harvester_ref:
         description: 'Override the metadata-crawlers ref (default: the pin in the Dockerfile)'
         required: false
+      toolmeta_ref:
+        description: 'Override the toolmeta-harvester ref (default: the pin in the Dockerfile)'
+        required: false
   push:
     tags: [ "v*.*.*" ]
 
@@ -45,7 +48,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,format=long
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') }}
+            type=raw,value=latest
             type=raw,value=${{ inputs.tag }},enable=${{ github.event_name == 'workflow_dispatch' }}
 
       # 1. amd64 only, loaded into the runner so it can be tested before anything is pushed.
@@ -57,9 +60,12 @@ jobs:
           platforms: linux/amd64
           load: true
           pull: true
+          no-cache: true
           tags: airflow-test:ci
           # empty on tag pushes and when the input is blank -> the Dockerfile default applies
-          build-args: ${{ inputs.harvester_ref && format('HARVESTER_REF={0}', inputs.harvester_ref) || '' }}
+          build-args: |
+            ${{ inputs.harvester_ref && format('HARVESTER_REF={0}', inputs.harvester_ref) || '' }}
+            ${{ inputs.toolmeta_ref && format('TOOLMETA_REF={0}', inputs.toolmeta_ref) || '' }}
           cache-from: type=gha,scope=amd64
           cache-to: type=gha,mode=max,scope=amd64
 
@@ -83,9 +89,12 @@ jobs:
           file: docker/airflow/Dockerfile
           platforms: linux/amd64,linux/arm64/v8
           push: true
+          no-cache: true
           provenance: mode=max
           sbom: true
-          build-args: ${{ inputs.harvester_ref && format('HARVESTER_REF={0}', inputs.harvester_ref) || '' }}
+          build-args: |
+            ${{ inputs.harvester_ref && format('HARVESTER_REF={0}', inputs.harvester_ref) || '' }}
+            ${{ inputs.toolmeta_ref && format('TOOLMETA_REF={0}', inputs.toolmeta_ref) || '' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: |

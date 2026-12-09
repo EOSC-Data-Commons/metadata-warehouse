@@ -31,15 +31,19 @@ x-airflow-common: &airflow-common
         # defaults of DAG params (read when the DAG file is parsed)
         INDEX_NAME: "${INDEX_NAME}"
         CELERY_BATCH_SIZE: "${CELERY_BATCH_SIZE}"
+        EMBEDDING_DIMS: "${EMBEDDING_DIMS:-}"
         # cron expression of the DAG harvest_and_index; empty: only manual runs
         HARVEST_SCHEDULE: "${HARVEST_SCHEDULE:-}"
+        USER_AGENT_ADDRESS: "${USER_AGENT_ADDRESS:-}"
         TOOLMETA_HARVESTER_DATABASE__USER: ${TOOLMETA_HARVESTER_DATABASE__USER}
         TOOLMETA_HARVESTER_DATABASE__PASSWORD: ${TOOLMETA_HARVESTER_DATABASE__PASSWORD}
         TOOLMETA_HARVESTER_DATABASE__HOST: ${TOOLMETA_HARVESTER_DATABASE__HOST}
         TOOLMETA_HARVESTER_DATABASE__PORT: ${TOOLMETA_HARVESTER_DATABASE__PORT}
         TOOLMETA_HARVESTER_DATABASE__NAME: ${TOOLMETA_HARVESTER_DATABASE__NAME}
         TOOLMETA_HARVESTER_EGI__LLM_API_KEY: ${TOOLMETA_HARVESTER_EGI__LLM_API_KEY}
+        TOOLMETA_HARVESTER_EGI__LLM_API: ${TOOLMETA_HARVESTER_EGI__LLM_API}
         TOOLMETA_HARVESTER_EGI__EMBEDDING_API: ${TOOLMETA_HARVESTER_EGI__EMBEDDING_API}
+        TOOLMETA_HARVESTER_GITHUB__API_KEY: ${TOOLMETA_HARVESTER_GITHUB__API_KEY:-}
         AIRFLOW__DAG_PROCESSOR__DAG_BUNDLE_CONFIG_LIST: >-
             [
               {
@@ -132,8 +136,8 @@ services:
         build:
             dockerfile: ./docker/postgres/Dockerfile
             context: .
-        # pg_textsearch (BM25) only works preloaded
-        command: [ "postgres", "-c", "shared_preload_libraries=pg_textsearch" ]
+        # pg_textsearch (BM25) and vchord (vector index) only works preloaded
+        command: [ "postgres", "-c", "shared_preload_libraries=pg_textsearch,vchord" ]
         environment:
             POSTGRES_USER: "${POSTGRES_ADMIN}"
             POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
@@ -173,12 +177,25 @@ services:
             postgres:
                 condition: service_healthy
         environment:
-            TOOL_REGISTRY_DATABASE__HOST: ${POSTGRES_ADDRESS_DOCKER}
-            TOOL_REGISTRY_DATABASE__PORT: ${POSTGRES_PORT_DOCKER}
-            TOOL_REGISTRY_DATABASE__NAME: ${TOOL_DB}
-            TOOL_REGISTRY_DATABASE__USER: ${TOOL_DB_USER}
-            TOOL_REGISTRY_DATABASE__PASSWORD: ${TOOL_DB_PASSWORD}
-            TOOL_REGISTRY_SERVICE__EGI_ENV: ${EGI_CHECKIN_ENV}
+            # Database configuration
+            - TOOL_REGISTRY_DATABASE__HOST=${TOOLMETA_HARVESTER_DATABASE__HOST}
+            - TOOL_REGISTRY_DATABASE__PORT=${TOOLMETA_HARVESTER_DATABASE__PORT}
+            - TOOL_REGISTRY_DATABASE__NAME=${TOOLMETA_HARVESTER_DATABASE__NAME}
+            - TOOL_REGISTRY_DATABASE__USER=${TOOLMETA_HARVESTER_DATABASE__USER}
+            - TOOL_REGISTRY_DATABASE__PASSWORD=${TOOLMETA_HARVESTER_DATABASE__PASSWORD}
+            # API credentials
+            - TOOL_REGISTRY_AI_EP__LLM_API_KEY=${TOOL_REGISTRY_AI_EP__LLM_API_KEY}
+            - TOOL_REGISTRY_AI_EP__EMBEDDING_API_KEY=${TOOL_REGISTRY_AI_EP__EMBEDDING_API_KEY}
+            # EGI Checkin environment
+            - TOOL_REGISTRY_SERVICE__EGI_ENV=${EGI_CHECKIN_ENV}
+             # Optional overrides: use TOML config.toml defaults when undefined
+            - TOOL_REGISTRY_AI_EP__EMBEDDING_API
+            - TOOL_REGISTRY_AI_EP__LLM_API
+            - TOOL_REGISTRY_AI_MODEL__LLM_MODEL 
+            - TOOL_REGISTRY_AI_MODEL__LLM_OPTIONS 
+            - TOOL_REGISTRY_AI_MODEL__EMBEDDING_MODEL
+            - TOOL_REGISTRY_AI_MODEL__EMBEDDING_OPTIONS
+            - TOOL_REGISTRY_AI_MODEL__EMBEDDING_TYPE
         networks:
             - warehouse-backend
 
