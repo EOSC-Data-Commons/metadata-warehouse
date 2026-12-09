@@ -228,6 +228,61 @@ Params: `harvest_urls` (harvest only these endpoints), `all_runs` (index all clo
 `reuse_embeddings`, `batch_size`. Schedule: set `HARVEST_SCHEDULE` (cron) in `.env`, otherwise the DAG only runs
 when triggered manually. The crawler version is set with `HARVESTER_REF` (branch/tag/commit, built into the image).
 
+### DAG `check_file_sync`
+
+Read-only check if the file DB can be looked up for the records of the dataset DB (DAG id `warehouse_check_file_sync`,
+manual trigger only). The file metadata of a record is found in `record_files` by (`harvest_url`, `record_identifier`),
+while `records` only has the `endpoint_id`. For every endpoint the DAG translates the endpoint to its harvest url and
+counts the matching rows in the file DB. Nothing is written.
+
+Trigger it from the UI ("Trigger DAG w/ config") with (all optional):
+- `harvest_urls` (default: all endpoints)
+- `only_possible_sync_issues` (default `false`): report only endpoints with possible sync issues
+- `sample_size` (default 10): examples of possible sync issues per endpoint
+- `batch_size` (default 1000): records per lookup in the file DB
+- `fail_on_possible_sync_issues` (default `false`): fail the DAG run if there are possible sync issues
+
+The report in the log of the task `report` has per endpoint the number of records, the records with
+`additional_metadata` (with its percentage of all records), the records with files, the file rows and the records per
+bucket:
+- `in_sync`: input for the file extractor (`additional_metadata`) and file rows
+- `possible_sync_issue`: input and a supported provider, but no file rows (a signal, not a proof). The report also shows
+  it as a percentage of the records with `additional_metadata` (not for SWISS, which does not use it)
+- `expected_gap`: no `additional_metadata` and no file rows
+- `unexpected_files`: file rows without `additional_metadata`
+- `unsupported_provider`: `additional_metadata`, but the file extractor does not support the provider
+
+SWISS is crawled from the web and does not use `additional_metadata`, so its records always count as having input.
+The supported providers are a constant in `src/planning/file_sync_check.py`, keep it in sync with
+`src/transform/file_meta_core.py`.
+
+The check does not run on a consistent snapshot. Both connections use autocommit, so every batch is read on its own and
+records and file rows can change while the DAG is running (for example by a harvest or a transform). This is on purpose:
+the two databases cannot share a snapshot anyway and long-running transactions on both are not worth it for a report.
+A few `possible_sync_issue` records can therefore be transient. Run the DAG when no harvest or transform is running for
+the endpoint, and run it again to confirm a result that looks wrong.
+
+### DAG `opensearch_sync_index`
+
+Fills a NEW OpenSearch index from the `records` table (DAG id `warehouse_opensearch_sync_index`). Use it when
+OpenSearch is out of sync with the database, e.g. after records were deleted manually in the DB.
+Unlike `reindex_provider` nothing is harvested, transformed or embedded: the stored `datacite_json` and `embeddings`
+of every record are indexed, together with the repository code and harvest url of its endpoint.
+Old records (from before the `doi` column was removed) are normalized like new ones: `url` is the `records.url` column,
+which is also the document `_id`, and the legacy fields `id`, `doi` and `_additional_metadata` are not indexed.
+The `records` table is only read.
+
+Trigger it from the UI ("Trigger DAG w/ config") with:
+- `index_name` (required, must NOT exist yet: if it exists the DAG run fails), `batch_size` (default `CELERY_BATCH_SIZE`),
+  `embedding_dims` (default `EMBEDDING_DIMS`)
+
+`create_index` creates the index with `config/opensearch_mapping.json`, `plan_batches` splits the table into ranges of
+`records.id` (`batch_size` records each) and `sync_batch` bulk-indexes one range per mapped task. Batches are retried
+twice (documents are indexed by id, so this is safe). If a batch still fails, clear it in the Airflow UI: finished
+batches are not repeated. To start over, delete the index and trigger the DAG again.
+The number of batches must not exceed `AIRFLOW__CORE__MAX_MAP_LENGTH` (10000 in `docker-compose.yml`): raise
+`batch_size` for very large tables.
+
 #### Environment variables
 
 Optionally add the following env variables (not needed for local dev):

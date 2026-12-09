@@ -11,7 +11,7 @@ dependencies = [
     "watchdog>=6.0.0",
     "fastapi[standard]>=0.135.1",
     "psycopg[binary]>=3.3.3",
-    "datahugger-ng>=0.6.9",
+    "datahugger-ng>=0.6.10",
     "requests>=2.32.5",
     "lxml>=6.0.2",
     "alembic>=1.18.4",
@@ -35,7 +35,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = [".", "src"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src", "config"]
