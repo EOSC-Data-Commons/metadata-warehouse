@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/EOSC-Data-Commons/metadata-warehouse/compare/v1.15.1...v1.16.0) (2026-12-09)
+
+
+### Features
+
+* **cern:** add support for CERN ([#241](https://github.com/EOSC-Data-Commons/metadata-warehouse/issues/241)) ([bd4d788](https://github.com/EOSC-Data-Commons/metadata-warehouse/commit/bd4d788bf8b65749da9022255cd995893befd1ef))
+
 ## [1.15.1](https://github.com/EOSC-Data-Commons/metadata-warehouse/compare/v1.15.0...v1.15.1) (2026-12-08)
 
 
