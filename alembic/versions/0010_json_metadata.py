@@ -1,7 +1,7 @@
 """support JSON metadata in harvest events and records, check the dates of harvest runs
 
-Revision ID: 0008_json_metadata
-Revises: 0007_remove_dependencies
+Revision ID: 0010_json_metadata
+Revises: 0009_remove_dependencies
 Create Date: 2026-11-17 12:00:00
 
 """
@@ -11,8 +11,8 @@ from typing import Sequence, Union
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = '0008_json_metadata'
-down_revision: Union[str, Sequence[str], None] = '0007_remove_dependencies'
+revision: str = '0010_json_metadata'
+down_revision: Union[str, Sequence[str], None] = '0009_remove_dependencies'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
