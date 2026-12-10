@@ -31,7 +31,7 @@ def upgrade() -> None:
     op.execute("CREATE TYPE checksum_algorithm AS ENUM ('MD5', 'SHA-1', 'SHA-256', 'ADLER-32')")
     op.execute("COMMENT ON TYPE file_identifier_type IS 'Type of the identifier of a file'")
     op.execute(
-        "COMMENT ON TYPE identifier_granularity_level IS "
+        'COMMENT ON TYPE identifier_granularity_level IS '
         "'Granularity level of a file identifier; extend as new levels are encountered'"
     )
     op.execute("COMMENT ON TYPE checksum_algorithm IS 'Algorithm of the checksum of a file'")

@@ -171,9 +171,7 @@ def check_endpoint(endpoint: dict[str, Any], batch_size: int, sample_size: int) 
     """Counts the records of one endpoint and the matching file rows, in batches of `batch_size` records."""
     stats = new_stats(endpoint)
 
-    with psycopg.connect(
-        **PostgresConfig().read_only_connection_params, row_factory=dict_row, autocommit=True
-    ) as conn:
+    with psycopg.connect(**PostgresConfig().read_only_connection_params, row_factory=dict_row, autocommit=True) as conn:
         last_identifier = ''
         while True:
             query = (endpoint['endpoint_id'], last_identifier, batch_size)
