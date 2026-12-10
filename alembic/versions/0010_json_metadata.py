@@ -35,7 +35,9 @@ def upgrade() -> None:
                 )
             """
         )
-        op.execute(f"COMMENT ON COLUMN {table}.raw_metadata IS 'Original harvested metadata, set if metadata_format is XML'")
+        op.execute(
+            f"COMMENT ON COLUMN {table}.raw_metadata IS 'Original harvested metadata, set if metadata_format is XML'"
+        )
         op.execute(
             f"COMMENT ON COLUMN {table}.raw_metadata_json IS 'Original harvested metadata, set if metadata_format is JSON (already normalized DataCite JSON)'"
         )
