@@ -5,6 +5,7 @@ from typing import Any
 
 import psycopg
 from datahugger import (
+    CernJsonSrcDataset,
     DabarXmlSrcDataset,
     DaschJsonSrcDataset,
     Dataset,
@@ -31,6 +32,7 @@ class ProviderCode(str, Enum):
     DASCH = 'DASCH'
     FINBIF = 'FINBIF'
     MDDB = 'MDDB'
+    CERN = 'CERN'
 
 
 logger = logging.getLogger(__name__)
@@ -44,7 +46,13 @@ class TransformFilemetadata:
         if not file.checksum:
             return None, None
 
-        algo = file.checksum[0][0].upper().replace('SHA1', 'SHA-1').replace('SHA256', 'SHA-256')
+        algo = (
+            file.checksum[0][0]
+            .upper()
+            .replace('SHA1', 'SHA-1')
+            .replace('SHA256', 'SHA-256')
+            .replace('ADLER32', 'ADLER-32')
+        )
         value = file.checksum[0][1]
         return algo, value
 
@@ -178,6 +186,11 @@ def transform_filemetadata_batch_impl(resources: TransformFilemetadata, batch: l
                     ]
 
                     files.extend(file_meta)
+
+                elif harvest_event.code == ProviderCode.CERN:
+                    ds_cern = CernJsonSrcDataset(harvest_event.record_identifier, harvest_event.additional_metadata)
+
+                    files.extend(resources.collect_files(harvest_event, ds_cern))
 
                 elif harvest_event.code == ProviderCode.FINBIF:
                     # just add download url

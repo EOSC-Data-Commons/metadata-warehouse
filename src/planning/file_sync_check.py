@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 # SWISS is crawled from the web and does not use `additional_metadata`.
 SWISS_CODE = 'SWISS'
 # These use `additional_metadata`. Dataverse endpoints are not found by code but by their additional metadata params.
-EXTRACTOR_CODES = frozenset({'ZENODO', 'HAL', 'DABAR', 'DASCH', 'MDDB', 'FINBIF'})
+EXTRACTOR_CODES = frozenset({'ZENODO', 'HAL', 'DABAR', 'DASCH', 'MDDB', 'FINBIF', 'CERN'})
 DATAVERSE_PROTOCOL = 'DATAVERSE_API'
 
 IN_SYNC = 'in_sync'
