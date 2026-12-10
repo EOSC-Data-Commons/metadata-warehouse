@@ -1,6 +1,6 @@
 """remove dependent endpoints (every endpoint is self-contained) and activate Zenodo
 
-Revision ID: 0009_remove_endpoint_dependencies
+Revision ID: 0009_remove_dependencies
 Revises: 0008_mddb_rest_v2
 Create Date: 2026-11-17 10:00:00
 
@@ -11,7 +11,7 @@ from typing import Sequence, Union
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = '0009_remove_endpoint_dependencies'
+revision: str = '0009_remove_dependencies'
 down_revision: Union[str, Sequence[str], None] = '0008_mddb_rest_v2'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
