@@ -60,6 +60,16 @@ x-airflow-common: &airflow-common
                   "subdir": "airflow_dags",
                   "refresh_interval": 60
                 }
+              },
+              {
+                "name": "data-commons-search",
+                "classpath": "airflow.providers.git.bundles.git.GitDagBundle",
+                "kwargs": {
+                  "repo_url": "${SEARCH_REPO:-https://github.com/EOSC-Data-Commons/data-commons-search.git}",
+                  "tracking_ref": "${SEARCH_REF:-main}",
+                  "subdir": "dags",
+                  "refresh_interval": 60
+                }
               }
             ]
     volumes:
@@ -191,8 +201,8 @@ services:
              # Optional overrides: use TOML config.toml defaults when undefined
             - TOOL_REGISTRY_AI_EP__EMBEDDING_API
             - TOOL_REGISTRY_AI_EP__LLM_API
-            - TOOL_REGISTRY_AI_MODEL__LLM_MODEL 
-            - TOOL_REGISTRY_AI_MODEL__LLM_OPTIONS 
+            - TOOL_REGISTRY_AI_MODEL__LLM_MODEL
+            - TOOL_REGISTRY_AI_MODEL__LLM_OPTIONS
             - TOOL_REGISTRY_AI_MODEL__EMBEDDING_MODEL
             - TOOL_REGISTRY_AI_MODEL__EMBEDDING_OPTIONS
             - TOOL_REGISTRY_AI_MODEL__EMBEDDING_TYPE
@@ -376,10 +386,17 @@ services:
         <<: *airflow-common
         restart: unless-stopped
         command: celery worker --queues default
+        # EMBED_API_KEY for the embeddings of the search pipeline
+        env_file: [ keys.env ]
         environment:
             <<: [ *airflow-common-env, *airflow-warehouse-env ]
             # graceful shutdown: let running tasks finish
             DUMB_INIT_SETSID: "0"
+            # Search pipeline: reads datasetdb and writes appdb (APPDB_NAME, default appdb) as the ingest role
+            POSTGRES_HOST: "${POSTGRES_ADDRESS_DOCKER:-postgres}"
+            POSTGRES_PORT: "${POSTGRES_PORT_DOCKER:-5432}"
+            POSTGRES_APPDB_INGEST_USER: "${POSTGRES_APPDB_INGEST_USER}"
+            POSTGRES_APPDB_INGEST_PASSWORD: "${POSTGRES_APPDB_INGEST_PASSWORD}"
         healthcheck:
             test:
                 - "CMD-SHELL"

@@ -24,6 +24,7 @@ services:
         build:
             args:
                 TOOLMETA_REF: ${TOOLMETA_REF:-staging}
+                SEARCH_REF: ${SEARCH_REF:-main}
 
     airflow-worker:
         # Uncomment for dev
@@ -31,6 +32,7 @@ services:
         build:
             args:
                 TOOLMETA_REF: ${TOOLMETA_REF:-staging}
+                SEARCH_REF: ${SEARCH_REF:-main}
     # Uncomment for dev
     #airflow-dag-processor: { <<: *dev-mounts }
     #airflow-worker-transform: { <<: *dev-mounts }
