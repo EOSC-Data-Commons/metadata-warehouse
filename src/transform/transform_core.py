@@ -140,6 +140,14 @@ def transform_batch_impl(
                         [rec_id],
                     )
 
+                    # delete the file metadata of the record (record_files is not linked to records by a foreign key)
+                    cur.execute(
+                        """
+                    DELETE FROM record_files WHERE endpoint_id = %s AND record_identifier = %s;
+                    """,
+                        (harvest_event.endpoint_id, harvest_event.record_identifier),
+                    )
+
                 continue
 
             logger.debug(f'Processing {harvest_event}')

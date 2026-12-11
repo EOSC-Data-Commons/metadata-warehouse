@@ -24,7 +24,7 @@ DEFAULT_BATCH_SIZE = int(os.environ.get('CELERY_BATCH_SIZE', '250'))
 TRANSFORM_PYTHON = '/opt/airflow/transform-venv/bin/python'
 
 # transform: transform the records and index them in OpenSearch (run_transform_batch)
-# filemeta: extract the file metadata and store it in the file DB (run_filemeta_batch)
+# filemeta: extract the file metadata and store it in `record_files` (run_filemeta_batch)
 INDEX_TYPES = ['transform', 'filemeta']
 
 
@@ -43,7 +43,7 @@ INDEX_TYPES = ['transform', 'filemeta']
             minItems=1,
             uniqueItems=True,
             examples=INDEX_TYPES,
-            description='Which indexing to run: transform (OpenSearch), filemeta (file DB) or both',
+            description='Which indexing to run: transform (OpenSearch), filemeta (record_files) or both',
         ),
         'index_name': Param(DEFAULT_INDEX_NAME, type='string', description='Target OpenSearch index'),
         'reuse_embeddings': Param(False, type='boolean', description='Reuse embeddings stored in the DB'),
