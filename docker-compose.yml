@@ -147,7 +147,20 @@ services:
             dockerfile: ./docker/postgres/Dockerfile
             context: .
         # pg_textsearch (BM25) and vchord (vector index) only works preloaded
-        command: [ "postgres", "-c", "shared_preload_libraries=pg_textsearch,vchord" ]
+        command:
+            - postgres
+            - -c
+            - shared_preload_libraries=pg_textsearch,vchord
+            - -c
+            - shared_buffers=2GB
+            - -c
+            - effective_cache_size=6GB
+            - -c
+            - max_worker_processes=8
+            - -c
+            - max_parallel_workers=4
+            - -c
+            - max_parallel_maintenance_workers=2
         environment:
             POSTGRES_USER: "${POSTGRES_ADMIN}"
             POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
