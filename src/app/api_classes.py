@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Optional
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -17,8 +18,8 @@ class AdditionalMetadataParams(BaseModel):
 
 class HarvestParams(BaseModel):
     metadata_prefix: str
-    set: Optional[list[str]]
-    additional_metadata_params: Optional[AdditionalMetadataParams]
+    set: Optional[list[str]] = None
+    additional_metadata_params: Optional[AdditionalMetadataParams] = None
 
 
 class EndpointConfig(BaseModel):
@@ -93,6 +94,63 @@ class HarvestRunCloseRequest(BaseModel):
 
 class HarvestRunCloseResponse(BaseModel):
     id: str = Field(description='ID of the closed harvest run')
+
+
+class RepositoryCreateRequest(BaseModel):
+    code: str = Field(description='Unique short code of the repository, e.g. DANS')
+    name: str = Field(description='Full name of the repository')
+    description: Optional[str] = Field(default=None, description='Free-text description of the repository')
+    base_url: Optional[str] = Field(
+        default=None, description="URL of the repository's own website (not the OAI-PMH harvest endpoint)"
+    )
+
+
+class RepositoryResponse(BaseModel):
+    id: UUID = Field(description='ID of the repository')
+    name: str = Field(description='Full name of the repository')
+    code: str = Field(description='Unique short code of the repository')
+    description: Optional[str] = Field(default=None, description='Free-text description of the repository')
+    base_url: Optional[str] = Field(
+        default=None, description="URL of the repository's own website (not the OAI-PMH harvest endpoint)"
+    )
+
+
+class EndpointCreateRequest(BaseModel):
+    repository_id: UUID = Field(description='ID of the repository the endpoint belongs to')
+    name: str = Field(description='Unique name of the endpoint')
+    harvest_url: str = Field(description='Base URL of the endpoint')
+    protocol: str = Field(description='Harvest protocol, e.g. OAI-PMH')
+    scientific_discipline: str = Field(description='Scientific discipline of the endpoint')
+    is_active: Optional[bool] = Field(
+        default=None, description='None = waiting for review, True = approved, False = failed'
+    )
+    harvest_params: HarvestParams = Field(description='Parameters used by the harvester')
+    harvest_interval_days: int = Field(default=7, description='Harvest schedule in days')
+    description: Optional[str] = Field(default=None, description='Validation result or failure reason')
+
+
+class EndpointUpdateRequest(BaseModel):
+    is_active: Optional[bool] = Field(
+        default=None, description='None = waiting for review, True = approved, False = failed'
+    )
+    description: Optional[str] = Field(default=None, description='Validation result or failure reason')
+    harvest_params: Optional[HarvestParams] = Field(default=None, description='Parameters used by the harvester')
+
+
+class EndpointResponse(BaseModel):
+    id: UUID = Field(description='ID of the endpoint')
+    repository_id: UUID = Field(description='ID of the repository the endpoint belongs to')
+    name: str = Field(description='Unique name of the endpoint')
+    description: Optional[str] = Field(default=None, description='Validation result or failure reason')
+    harvest_url: str = Field(description='Base URL of the endpoint')
+    protocol: str = Field(description='Harvest protocol, e.g. OAI-PMH')
+    scientific_discipline: Optional[str] = Field(default=None, description='Scientific discipline of the endpoint')
+    harvest_params: HarvestParams = Field(description='Parameters used by the harvester')
+    is_active: Optional[bool] = Field(
+        default=None, description='None = waiting for review, True = approved, False = failed'
+    )
+    created_at: Optional[datetime] = Field(default=None, description='When the endpoint was created')
+    updated_at: Optional[datetime] = Field(default=None, description='When the endpoint was last updated')
 
 
 class DependencyNotHarvestedError(Exception):

@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS endpoints (
     dependency_static_dois TEXT[],
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    is_active BOOLEAN NOT NULL DEFAULT true,
+    is_active BOOLEAN DEFAULT true,
     CONSTRAINT endpoints_pkey PRIMARY KEY (id),
     CONSTRAINT endpoints_name_key UNIQUE (name),
     CONSTRAINT endpoints_repository_id_name_key UNIQUE (repository_id, name),
