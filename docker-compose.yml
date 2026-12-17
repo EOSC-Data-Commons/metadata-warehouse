@@ -34,7 +34,7 @@ x-airflow-common: &airflow-common
         EMBEDDING_DIMS: "${EMBEDDING_DIMS:-}"
         # cron expression of the DAG harvest_and_index; empty: only manual runs
         HARVEST_SCHEDULE: "${HARVEST_SCHEDULE:-}"
-        USER_AGENT_ADDRESS: "${USER_AGENT_ADDRESS:-}"
+        USER_AGENT_ADDRESS: "${USER_AGENT_ADDRESS:-eosc-data-commons-support@mailman.egi.eu}"
         TOOLMETA_HARVESTER_DATABASE__USER: ${TOOLMETA_HARVESTER_DATABASE__USER}
         TOOLMETA_HARVESTER_DATABASE__PASSWORD: ${TOOLMETA_HARVESTER_DATABASE__PASSWORD}
         TOOLMETA_HARVESTER_DATABASE__HOST: ${TOOLMETA_HARVESTER_DATABASE__HOST}
@@ -58,6 +58,16 @@ x-airflow-common: &airflow-common
                   "repo_url": "${TOOLMETA_REPO}",
                   "tracking_ref": "${TOOLMETA_REF}",
                   "subdir": "airflow_dags",
+                  "refresh_interval": 60
+                }
+              },
+              {
+                "name": "data-commons-search",
+                "classpath": "airflow.providers.git.bundles.git.GitDagBundle",
+                "kwargs": {
+                  "repo_url": "${SEARCH_REPO:-https://github.com/EOSC-Data-Commons/data-commons-search.git}",
+                  "tracking_ref": "${SEARCH_REF:-main}",
+                  "subdir": "dags",
                   "refresh_interval": 60
                 }
               }
@@ -136,7 +146,20 @@ services:
             dockerfile: ./docker/postgres/Dockerfile
             context: .
         # pg_textsearch (BM25) and vchord (vector index) only works preloaded
-        command: [ "postgres", "-c", "shared_preload_libraries=pg_textsearch,vchord" ]
+        command:
+            - postgres
+            - -c
+            - shared_preload_libraries=pg_textsearch,vchord
+            - -c
+            - shared_buffers=2GB
+            - -c
+            - effective_cache_size=6GB
+            - -c
+            - max_worker_processes=8
+            - -c
+            - max_parallel_workers=4
+            - -c
+            - max_parallel_maintenance_workers=2
         environment:
             POSTGRES_USER: "${POSTGRES_ADMIN}"
             POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
@@ -190,8 +213,8 @@ services:
              # Optional overrides: use TOML config.toml defaults when undefined
             - TOOL_REGISTRY_AI_EP__EMBEDDING_API
             - TOOL_REGISTRY_AI_EP__LLM_API
-            - TOOL_REGISTRY_AI_MODEL__LLM_MODEL 
-            - TOOL_REGISTRY_AI_MODEL__LLM_OPTIONS 
+            - TOOL_REGISTRY_AI_MODEL__LLM_MODEL
+            - TOOL_REGISTRY_AI_MODEL__LLM_OPTIONS
             - TOOL_REGISTRY_AI_MODEL__EMBEDDING_MODEL
             - TOOL_REGISTRY_AI_MODEL__EMBEDDING_OPTIONS
             - TOOL_REGISTRY_AI_MODEL__EMBEDDING_TYPE
@@ -376,10 +399,17 @@ services:
         <<: *airflow-common
         restart: unless-stopped
         command: celery worker --queues default
+        # EMBED_API_KEY for the embeddings of the search pipeline
+        env_file: [ keys.env ]
         environment:
             <<: [ *airflow-common-env, *airflow-warehouse-env ]
             # graceful shutdown: let running tasks finish
             DUMB_INIT_SETSID: "0"
+            # Search pipeline: reads datasetdb and writes appdb (APPDB_NAME, default appdb) as the ingest role
+            POSTGRES_HOST: "${POSTGRES_ADDRESS_DOCKER:-postgres}"
+            POSTGRES_PORT: "${POSTGRES_PORT_DOCKER:-5432}"
+            POSTGRES_APPDB_INGEST_USER: "${POSTGRES_APPDB_INGEST_USER}"
+            POSTGRES_APPDB_INGEST_PASSWORD: "${POSTGRES_APPDB_INGEST_PASSWORD}"
         healthcheck:
             test:
                 - "CMD-SHELL"
