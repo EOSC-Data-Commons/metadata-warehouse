@@ -11,6 +11,8 @@ USER airflow
 
 # Default TOOLMETA_REF this is overriden from docker compose. It is defined in the .env file.
 ARG TOOLMETA_REF=staging
+# Same for SEARCH_REF: branch, tag or commit of data-commons-search installed from requirements.txt
+ARG SEARCH_REF=main
 
 COPY docker/airflow/requirements.txt /tmp/requirements.in
 
