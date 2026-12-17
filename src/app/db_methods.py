@@ -209,7 +209,9 @@ def create_harvest_run_in_db(harvest_url: str) -> list[HarvestRunCreateResponse]
         if endpoint is None:
             raise Exception(f'No endpoint found for harvest url {harvest_url}')
 
-        harvest_params: dict = endpoint['harvest_params'] or {}
+        # jsonb column: a mapping of harvest parameters, values are untyped (like
+        # the other row values read from the database in this module)
+        harvest_params: Any = endpoint['harvest_params'] or {}
 
         configured_sets = harvest_params.get('set') or []
         if isinstance(configured_sets, str):
