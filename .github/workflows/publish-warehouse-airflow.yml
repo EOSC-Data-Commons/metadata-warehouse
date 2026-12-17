@@ -13,6 +13,9 @@ on:
       toolmeta_ref:
         description: 'Override the toolmeta-harvester ref (default: the pin in the Dockerfile)'
         required: false
+      search_ref:
+        description: 'Override the data-commons-search ref (default: the pin in the Dockerfile)'
+        required: false
   push:
     tags: [ "v*.*.*" ]
 
@@ -66,6 +69,7 @@ jobs:
           build-args: |
             ${{ inputs.harvester_ref && format('HARVESTER_REF={0}', inputs.harvester_ref) || '' }}
             ${{ inputs.toolmeta_ref && format('TOOLMETA_REF={0}', inputs.toolmeta_ref) || '' }}
+            ${{ inputs.search_ref && format('SEARCH_REF={0}', inputs.search_ref) || '' }}
           cache-from: type=gha,scope=amd64
           cache-to: type=gha,mode=max,scope=amd64
 
@@ -76,6 +80,7 @@ jobs:
             set -e
             pip check
             python -c "import toolmeta_harvester"
+            python -c "import data_commons_search"
             /opt/airflow/harvester-venv/bin/python -c "import harvester"
             /opt/airflow/transform-venv/bin/python -c "import fastembed"
             ls /opt/airflow/dags /opt/airflow/project/src /opt/airflow/project/config
@@ -95,6 +100,7 @@ jobs:
           build-args: |
             ${{ inputs.harvester_ref && format('HARVESTER_REF={0}', inputs.harvester_ref) || '' }}
             ${{ inputs.toolmeta_ref && format('TOOLMETA_REF={0}', inputs.toolmeta_ref) || '' }}
+            ${{ inputs.search_ref && format('SEARCH_REF={0}', inputs.search_ref) || '' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: |
