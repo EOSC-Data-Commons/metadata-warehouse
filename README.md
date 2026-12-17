@@ -170,8 +170,8 @@ The transformer container provides an [API](http://127.0.0.1:8080/docs) to start
 
 A transformation requires a `harvest_run_id`.
 When running the script `import_data.py` (scripts/postgres_data/data),
-for each endpoint a harves run is created, the single OAI-PMH records are registered as harvest events,
-and the harvest run is then closed. Note that a transformation can only be performed for a closed harvest run.
+for each endpoint one harvest run per set is created (endpoints without sets get a single run), the single OAI-PMH records are registered as harvest events,
+and the harvest runs are then closed. Note that a transformation can only be performed for a closed harvest run.
 
 - check if transformer container is up and running:
   ```sh
@@ -218,9 +218,11 @@ The embedding model cache `./cache/fastembed` is mounted into `airflow-worker-tr
 Replaces the custom scheduler: harvests the endpoints that are due and indexes the harvested runs.
 
 1. `plan_endpoints` asks the API (`GET /harvest_run`) which endpoints are due (independent ones first, endpoints
-   that depend on another endpoint, e.g. Zenodo after HAL, last)
+   that depend on another endpoint, e.g. Zenodo after HAL, last). The API returns one entry per endpoint and set;
+   an endpoint is due when at least one of its sets is due.
 2. `harvest_independent`, `harvest_dependent`: one mapped task per endpoint, one at a time. The crawler runs as a
    Python module (`harvester.run_harvest`) inside the Airflow worker, its logs are part of the task log.
+   It creates one harvest run per set of the endpoint and harvests and closes them one by one.
    A failed endpoint fails only its own task, the others continue.
 3. `plan_indexing` collects the runs closed since the DAG run started, `index_run` triggers `transform_index` for
    each of them (one after the other).

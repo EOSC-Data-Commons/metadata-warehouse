@@ -21,6 +21,21 @@ class TestSplitByDependency(unittest.TestCase):
     def test_entries_without_url_are_skipped(self):
         self.assertEqual(split_by_dependency([run(None), run('b')]), (['b'], []))
 
+    def test_duplicate_urls_are_returned_once(self):
+        # GET /harvest_run returns one entry per endpoint and set, so the same
+        # harvest url can appear multiple times
+        runs = [run('a'), run('a'), run('b')]
+        self.assertEqual(split_by_dependency(runs), (['a', 'b'], []))
+
+    def test_url_due_for_one_set_only_is_returned_once(self):
+        # an endpoint is due when at least one of its sets is due
+        runs = [run('a', due=False), run('a', due=True)]
+        self.assertEqual(split_by_dependency(runs), (['a'], []))
+
+    def test_duplicate_dependent_urls_are_returned_once(self):
+        runs = [run('zenodo', depends_on='hal-id'), run('zenodo', depends_on='hal-id')]
+        self.assertEqual(split_by_dependency(runs), ([], ['zenodo']))
+
 
 if __name__ == '__main__':
     unittest.main()

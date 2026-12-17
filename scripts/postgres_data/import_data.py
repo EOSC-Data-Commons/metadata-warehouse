@@ -45,7 +45,12 @@ def import_data(
 
         response = harvest_run.json()
 
-        harvest_run_id = response.get('id')
+        # the API creates one harvest run per set of the endpoint; the import script
+        # registers records without a set filter, so use the run without a set
+        # if there is one, else the first run
+        run = next((r for r in response if r.get('set') is None), response[0])
+
+        harvest_run_id = run.get('id')
 
         if harvest_run_id is None:
             raise ValueError('harvest_run_id not set')
