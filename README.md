@@ -231,16 +231,17 @@ when triggered manually. The crawler version is set with `HARVESTER_REF` (branch
 
 ### DAG `check_file_sync`
 
-Read-only check if the file DB can be looked up for the records of the dataset DB (DAG id `warehouse_check_file_sync`,
-manual trigger only). The file metadata of a record is found in `record_files` by (`harvest_url`, `record_identifier`),
-while `records` only has the `endpoint_id`. For every endpoint the DAG translates the endpoint to its harvest url and
-counts the matching rows in the file DB. Nothing is written.
+Read-only check if the file metadata (`record_files`) can be looked up for the records (DAG id
+`warehouse_check_file_sync`, manual trigger only). The file metadata of a record is found in `record_files` by the same
+pair (`endpoint_id`, `record_identifier`) that identifies the record in `records`. There is no foreign key between the
+two tables, so records and file metadata can be (re)computed independently of each other. For every endpoint the DAG
+goes through its records and counts the matching rows in `record_files`. Nothing is written.
 
 Trigger it from the UI ("Trigger DAG w/ config") with (all optional):
 - `harvest_urls` (default: all endpoints)
 - `only_possible_sync_issues` (default `false`): report only endpoints with possible sync issues
 - `sample_size` (default 10): examples of possible sync issues per endpoint
-- `batch_size` (default 1000): records per lookup in the file DB
+- `batch_size` (default 1000): records per query
 - `fail_on_possible_sync_issues` (default `false`): fail the DAG run if there are possible sync issues
 
 The report in the log of the task `report` has per endpoint the number of records, the records with
@@ -257,9 +258,27 @@ SWISS is crawled from the web and does not use `additional_metadata`, so its rec
 The supported providers are a constant in `src/planning/file_sync_check.py`, keep it in sync with
 `src/transform/file_meta_core.py`.
 
-The check does not run on a consistent snapshot. Both connections use autocommit, so every batch is read on its own and
+The check does not run on a consistent snapshot. The connection uses autocommit, so every batch is read on its own and
 records and file rows can change while the DAG is running (for example by a harvest or a transform). This is on purpose:
-the two databases cannot share a snapshot anyway and long-running transactions on both are not worth it for a report.
+a long-running transaction is not worth it for a report.
+
+### DAG `migrate_record_files` (one-off)
+
+`record_files` used to live in a separate database (`filedb`) and now is a table of the dataset DB (Alembic migration
+`0009_record_files`, with `endpoint_id` instead of `harvest_url`). The DAG `warehouse_migrate_record_files` copies the
+rows from the old file DB. Run it once, after the migration and while no `filemeta` indexing runs, then drop the old
+file DB and delete the DAG:
+- Only file rows of records that exist in the dataset DB (`endpoint_id`, `record_identifier`) are copied. Rows of a
+  harvest url that has no endpoint, or of records that do not exist (anymore), are skipped and listed in the report
+  (they can be recomputed by the `filemeta` indexing).
+- The files of a record are copied all or nothing: a record that already has file rows in the dataset DB is skipped, so
+  the DAG can be repeated.
+
+Params: `source_db` (default `filedb`), `dry_run` (default `false`: only count), `batch_size` (default 500): records
+per batch. The report is in the log of the task `report`. Afterwards the check DAG `warehouse_check_file_sync` shows
+the coverage.
+
+When a record is deleted by the transform, its rows in `record_files` are deleted as well.
 A few `possible_sync_issue` records can therefore be transient. Run the DAG when no harvest or transform is running for
 the endpoint, and run it again to confirm a result that looks wrong.
 
@@ -300,12 +319,11 @@ To format all files properly, run:
 
 ## Run E2E Tests
 
-Before running the e2e tests locally, set the env vars `POSTGRES_DB` and `FILE_DB` 
-to `testdatasetdb` and `testfiledb`, respectively, since the e2e tests and the API 
-must use the same DBs.
+Before running the e2e tests locally, set the env var `POSTGRES_DB` to `testdatasetdb`,
+since the e2e tests and the API must use the same DB.
 
-Note that the e2e tests reset `testdatasetdb` and `testfiledb` on each run. Because 
-the test DB names are hardcoded in the e2e tests, your production DBs will not be 
+Note that the e2e tests reset `testdatasetdb` on each run. Because
+the test DB name is hardcoded in the e2e tests, your production DB will not be
 overwritten.
 
 To run the e2e tests:

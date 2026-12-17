@@ -106,7 +106,7 @@ class FakeCursor:
 
 
 class FakeConnection:
-    """Answers the three queries of check_endpoint from in-memory data."""
+    """Answers the query of check_endpoint from in-memory data."""
 
     def __init__(self, records=None, files=None):
         self.records = records or []  # (record_identifier, has_additional_metadata), sorted
@@ -120,41 +120,36 @@ class FakeConnection:
         return False
 
     def execute(self, query, params):
-        if 'FROM records' in query:
-            _, last_identifier, limit = params
-            self.record_queries.append(last_identifier)
-            rows = [
-                {'record_identifier': identifier, 'has_additional_metadata': has_additional}
-                for identifier, has_additional in self.records
-                if identifier > last_identifier
-            ]
-            return FakeCursor(rows[:limit])
-
-        harvest_url, identifiers = params
-        self.assert_file_lookup(harvest_url)
-        return FakeCursor(
-            [{'record_identifier': i, 'files': self.files[i]} for i in identifiers if self.files.get(i, 0) > 0]
-        )
-
-    def assert_file_lookup(self, harvest_url):
-        assert harvest_url == 'https://example.org/oai'
+        assert 'FROM records' in query
+        assert 'FROM record_files' in query
+        endpoint_id, last_identifier, limit = params
+        assert endpoint_id == 'endpoint-1'
+        self.record_queries.append(last_identifier)
+        rows = [
+            {
+                'record_identifier': identifier,
+                'has_additional_metadata': has_additional,
+                'files': self.files.get(identifier, 0),
+            }
+            for identifier, has_additional in self.records
+            if identifier > last_identifier
+        ]
+        return FakeCursor(rows[:limit])
 
 
 class TestCheckEndpoint(unittest.TestCase):
     def test_batches_cover_all_records(self):
         records = [(f'id-{n}', n % 2 == 0) for n in range(5)]
-        datasets = FakeConnection(records=records)
-        files = FakeConnection(files={'id-0': 3, 'id-1': 1})
+        dataset = FakeConnection(records=records, files={'id-0': 3, 'id-1': 1})
 
         with (
-            patch.object(fsc.psycopg, 'connect', side_effect=[datasets, files]),
+            patch.object(fsc.psycopg, 'connect', return_value=dataset),
             patch.object(fsc, 'PostgresConfig'),
-            patch.object(fsc, 'file_db_config'),
         ):
             stats = fsc.check_endpoint(make_endpoint(), batch_size=2, sample_size=10)
 
         # 5 records in batches of 2: three queries with data and a fourth that ends the loop
-        self.assertEqual(datasets.record_queries, ['', 'id-1', 'id-3', 'id-4'])
+        self.assertEqual(dataset.record_queries, ['', 'id-1', 'id-3', 'id-4'])
         self.assertEqual(stats['records'], 5)
         self.assertEqual(stats['records_with_files'], 2)
         self.assertEqual(stats['file_rows'], 4)
@@ -166,9 +161,8 @@ class TestCheckEndpoint(unittest.TestCase):
 
     def test_endpoint_without_records(self):
         with (
-            patch.object(fsc.psycopg, 'connect', side_effect=[FakeConnection(), FakeConnection()]),
+            patch.object(fsc.psycopg, 'connect', return_value=FakeConnection()),
             patch.object(fsc, 'PostgresConfig'),
-            patch.object(fsc, 'file_db_config'),
         ):
             stats = fsc.check_endpoint(make_endpoint(), batch_size=10, sample_size=10)
 
@@ -223,13 +217,11 @@ class TestAdditionalMetadataWithoutFiles(unittest.TestCase):
         self.assertFalse(fsc.has_possible_sync_issues(stats))
 
     def test_found_by_check_endpoint_and_shown_in_report(self):
-        datasets = FakeConnection(records=[('a', True)])
-        files = FakeConnection()
+        dataset = FakeConnection(records=[('a', True)])
 
         with (
-            patch.object(fsc.psycopg, 'connect', side_effect=[datasets, files]),
+            patch.object(fsc.psycopg, 'connect', return_value=dataset),
             patch.object(fsc, 'PostgresConfig'),
-            patch.object(fsc, 'file_db_config'),
         ):
             stats = fsc.check_endpoint(make_endpoint(), batch_size=10, sample_size=10)
 
@@ -239,13 +231,6 @@ class TestAdditionalMetadataWithoutFiles(unittest.TestCase):
         report = fsc.format_report([stats], only_possible_sync_issues=True)
         self.assertIn('possible_sync_issue: 1 (100.0% of records with additional_metadata)', report)
         self.assertIn('examples of possible_sync_issue: a', report)
-
-
-class TestFileDbConfig(unittest.TestCase):
-    def test_requires_file_db(self):
-        with patch.dict(fsc.os.environ, {}, clear=True):
-            with self.assertRaises(ValueError):
-                fsc.file_db_config()
 
 
 class TestReport(unittest.TestCase):

@@ -101,7 +101,7 @@ def _wait_for_run(dag_run_id: str) -> str:
             minItems=1,
             uniqueItems=True,
             examples=INDEX_TYPES,
-            description='Which indexing to run: transform (OpenSearch), filemeta (file DB) or both',
+            description='Which indexing to run: transform (OpenSearch), filemeta (record_files) or both',
         ),
         'index_name': Param(DEFAULT_INDEX_NAME, type='string', description='Target OpenSearch index'),
         'reuse_embeddings': Param(False, type='boolean', description='Reuse embeddings stored in the DB'),

@@ -26,6 +26,6 @@ class TestPostgresConfig(unittest.TestCase):
 
     def test_read_only_connection_params_for_other_db(self):
         with patch.dict('os.environ', ENV, clear=True):
-            config = PostgresConfig(db='filedb')
+            config = PostgresConfig(db='otherdb')
 
-        self.assertEqual(config.read_only_connection_params['dbname'], 'filedb')
+        self.assertEqual(config.read_only_connection_params['dbname'], 'otherdb')

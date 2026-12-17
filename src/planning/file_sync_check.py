@@ -1,9 +1,8 @@
-"""Check if the file DB can be looked up for the records of the dataset DB (used by the Airflow DAG
-`warehouse_check_file_sync`).
+"""Check if the file metadata (`record_files`) can be looked up for the records of the dataset DB (used by the Airflow
+DAG `warehouse_check_file_sync`).
 
-The file metadata of a record is stored in `record_files` of the file DB and found with the pair
-(`harvest_url`, `record_identifier`). The dataset DB identifies the endpoint of a record by `endpoint_id`, so this
-module translates it to the harvest url of the endpoint and counts the matching `record_files` rows.
+The file metadata of a record is stored in `record_files` and found with the pair (`endpoint_id`, `record_identifier`),
+the same pair that identifies the record in `records`. There is no foreign key between the two tables.
 
 Every record is put in one bucket:
 
@@ -16,11 +15,10 @@ Every record is put in one bucket:
 `possible_sync_issue` is a signal, not a proof: a provider can legitimately have no files for a record and a failing
 extraction is only logged by the transform.
 
-Both databases are only read.
+The database is only read.
 """
 
 import logging
-import os
 from typing import Any
 
 import psycopg
@@ -55,20 +53,20 @@ _SELECT_ENDPOINTS = """
 
 # Keyset pagination on the unique key (endpoint_id, record_identifier): an index range scan whose cost does not grow
 # with the position in the table. The content of additional_metadata (can be large) is not loaded, only if it exists.
+# The file rows of the records of the page are counted by the unique key (endpoint_id, record_identifier, ...) of
+# record_files.
 _SELECT_RECORDS = """
-    SELECT record_identifier,
-           (additional_metadata IS NOT NULL AND btrim(additional_metadata) <> '') AS has_additional_metadata
-    FROM records
-    WHERE endpoint_id = %s AND record_identifier > %s
-    ORDER BY record_identifier
+    SELECT r.record_identifier,
+           (r.additional_metadata IS NOT NULL AND btrim(r.additional_metadata) <> '') AS has_additional_metadata,
+           (
+               SELECT count(*)
+               FROM record_files f
+               WHERE f.endpoint_id = r.endpoint_id AND f.record_identifier = r.record_identifier
+           ) AS files
+    FROM records r
+    WHERE r.endpoint_id = %s AND r.record_identifier > %s
+    ORDER BY r.record_identifier
     LIMIT %s
-"""
-
-_COUNT_FILES = """
-    SELECT record_identifier, count(*) AS files
-    FROM record_files
-    WHERE harvest_url = %s AND record_identifier = ANY(%s::text[])
-    GROUP BY record_identifier
 """
 
 
@@ -100,15 +98,6 @@ def classify_record(
         return EXPECTED_GAP
 
     return POSSIBLE_SYNC_ISSUE if supported else UNSUPPORTED_PROVIDER
-
-
-def file_db_config() -> PostgresConfig:
-    """Config of the file DB. No fallback to the dataset DB (PostgresConfig would use it if FILE_DB is not set)."""
-    file_db = os.environ.get('FILE_DB')
-    if not file_db:
-        raise ValueError('FILE_DB is not set in the environment')
-
-    return PostgresConfig(db=file_db)
 
 
 def list_endpoints(harvest_urls: list[str]) -> list[dict[str, Any]]:
@@ -182,24 +171,16 @@ def check_endpoint(endpoint: dict[str, Any], batch_size: int, sample_size: int) 
     """Counts the records of one endpoint and the matching file rows, in batches of `batch_size` records."""
     stats = new_stats(endpoint)
 
-    dataset_params = PostgresConfig().read_only_connection_params
-    file_params = file_db_config().read_only_connection_params
-
-    with (
-        psycopg.connect(**dataset_params, row_factory=dict_row, autocommit=True) as datasets,
-        psycopg.connect(**file_params, row_factory=dict_row, autocommit=True) as files,
-    ):
+    with psycopg.connect(**PostgresConfig().read_only_connection_params, row_factory=dict_row, autocommit=True) as conn:
         last_identifier = ''
         while True:
             query = (endpoint['endpoint_id'], last_identifier, batch_size)
-            records = datasets.execute(_SELECT_RECORDS, query).fetchall()
+            records = conn.execute(_SELECT_RECORDS, query).fetchall()
             if not records:
                 break
             last_identifier = records[-1]['record_identifier']
 
-            identifiers = [record['record_identifier'] for record in records]
-            rows = files.execute(_COUNT_FILES, (endpoint['harvest_url'], identifiers)).fetchall()
-            file_counts = {row['record_identifier']: row['files'] for row in rows}
+            file_counts = {record['record_identifier']: record['files'] for record in records}
             update_stats(stats, endpoint, records, file_counts, sample_size)
 
     logger.info(f'{endpoint["harvest_url"]}: checked {stats["records"]} records')
