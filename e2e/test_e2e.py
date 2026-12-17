@@ -35,6 +35,15 @@ DAG_RUN_TIMEOUT = 900
 # right after startup the DAG files may not be parsed yet
 DAG_PARSE_TIMEOUT = 180
 
+# the Onedata endpoint is configured with 4 sets in the seed data
+ONEDATA_HARVEST_URL = 'https://demo.onedata.org/oai_pmh'
+ONEDATA_SETS = [
+    '2a3d4828965cf74d7fc00d19c15715e7ch3d8e',
+    'a93d0c2877c38910bd10bc458e266debch24b6',
+    '6606a96229a922e4c757c0c99e593318ch4848',
+    '551edb7ebcc12cc859b157854b24f539ch0c34',
+]
+
 
 @pytest.fixture
 def api_client():
@@ -236,45 +245,49 @@ def test_get_config(api_client, reset_dataset_db, reset_file_db):
 
 
 def test_get_latest_harvest_run_with_harvest_url(api_client, reset_dataset_db, reset_index):
-    res_get = api_client.get('/harvest_run', params={'harvest_url': 'https://demo.onedata.org/oai_pmh'})
+    res_get = api_client.get('/harvest_run', params={'harvest_url': ONEDATA_HARVEST_URL})
 
     assert res_get.status_code == 200
     runs = res_get.json()['harvest_runs']
     assert isinstance(runs, list)
-    # no harvest runs yet — id should be None
+    # no harvest runs yet — id should be None; one entry per set of the endpoint
+    assert len(runs) == len(ONEDATA_SETS)
     assert all(r['id'] is None for r in runs)
+    assert sorted(r['set'] for r in runs) == sorted(ONEDATA_SETS)
 
-    # create a new harvest run
-    res_create = api_client.post('/harvest_run', json={'harvest_url': 'https://demo.onedata.org/oai_pmh'})
+    # create new harvest runs (one per set)
+    res_create = api_client.post('/harvest_run', json={'harvest_url': ONEDATA_HARVEST_URL})
     assert res_create.status_code == 200
-    create_response = res_create.json()
+    created_runs = res_create.json()
+    assert len(created_runs) == len(ONEDATA_SETS)
 
-    res_get2 = api_client.get('/harvest_run', params={'harvest_url': 'https://demo.onedata.org/oai_pmh'})
+    res_get2 = api_client.get('/harvest_run', params={'harvest_url': ONEDATA_HARVEST_URL})
     res_get2_response = res_get2.json()
 
     assert res_get2.status_code == 200
-    assert len(res_get2_response['harvest_runs']) == 1
-    assert res_get2_response['harvest_runs'][0]['status'] == 'open'
-    assert res_get2_response['harvest_runs'][0]['id'] is not None
+    assert len(res_get2_response['harvest_runs']) == len(ONEDATA_SETS)
+    assert all(r['status'] == 'open' for r in res_get2_response['harvest_runs'])
+    assert all(r['id'] is not None for r in res_get2_response['harvest_runs'])
 
-    # close harvest_run
-    res_close = api_client.put(
-        '/harvest_run',
-        json={
-            'id': create_response['id'],
-            'success': True,
-            'started_at': '2026-02-17T15:36:05.544Z',
-            'completed_at': '2026-02-17T15:36:05.544Z',
-        },
-    )
-    assert res_close.status_code == 200
+    # close all harvest runs
+    for run in created_runs:
+        res_close = api_client.put(
+            '/harvest_run',
+            json={
+                'id': run['id'],
+                'success': True,
+                'started_at': '2026-02-17T15:36:05.544Z',
+                'completed_at': '2026-02-17T15:36:05.544Z',
+            },
+        )
+        assert res_close.status_code == 200
 
-    res_get3 = api_client.get('/harvest_run', params={'harvest_url': 'https://demo.onedata.org/oai_pmh'})
+    res_get3 = api_client.get('/harvest_run', params={'harvest_url': ONEDATA_HARVEST_URL})
     res_get3_response = res_get3.json()
 
     assert res_get3.status_code == 200
-    assert len(res_get3_response['harvest_runs']) == 1
-    assert res_get3_response['harvest_runs'][0]['status'] == 'closed'
+    assert len(res_get3_response['harvest_runs']) == len(ONEDATA_SETS)
+    assert all(r['status'] == 'closed' for r in res_get3_response['harvest_runs'])
 
 
 def test_get_latest_harvest_run_without_harvest_url(api_client, reset_dataset_db, reset_index):
@@ -286,35 +299,89 @@ def test_get_latest_harvest_run_without_harvest_url(api_client, reset_dataset_db
     # no harvest runs yet
     assert all(r['id'] is None for r in runs)
 
-    # create a new harvest run
-    res_create = api_client.post('/harvest_run', json={'harvest_url': 'https://demo.onedata.org/oai_pmh'})
+    # create new harvest runs (one per set of the Onedata endpoint)
+    res_create = api_client.post('/harvest_run', json={'harvest_url': ONEDATA_HARVEST_URL})
     assert res_create.status_code == 200
-    create_response = res_create.json()
+    created_runs = res_create.json()
+    assert len(created_runs) == len(ONEDATA_SETS)
 
-    res_get2 = api_client.get('/harvest_run', params={'harvest_url': 'https://demo.onedata.org/oai_pmh'})
+    res_get2 = api_client.get('/harvest_run', params={'harvest_url': ONEDATA_HARVEST_URL})
     res_get2_response = res_get2.json()
 
     assert res_get2.status_code == 200
-    assert len(res_get2_response['harvest_runs']) == 1
-    assert res_get2_response['harvest_runs'][0]['status'] == 'open'
+    assert len(res_get2_response['harvest_runs']) == len(ONEDATA_SETS)
+    assert all(r['status'] == 'open' for r in res_get2_response['harvest_runs'])
 
-    res_close = api_client.put(
-        '/harvest_run',
-        json={
-            'id': create_response['id'],
-            'success': True,
-            'started_at': '2026-02-17T15:36:05.544Z',
-            'completed_at': '2026-02-17T15:36:05.544Z',
-        },
-    )
-    assert res_close.status_code == 200
+    for run in created_runs:
+        res_close = api_client.put(
+            '/harvest_run',
+            json={
+                'id': run['id'],
+                'success': True,
+                'started_at': '2026-02-17T15:36:05.544Z',
+                'completed_at': '2026-02-17T15:36:05.544Z',
+            },
+        )
+        assert res_close.status_code == 200
 
-    res_get3 = api_client.get('/harvest_run', params={'harvest_url': 'https://demo.onedata.org/oai_pmh'})
+    res_get3 = api_client.get('/harvest_run', params={'harvest_url': ONEDATA_HARVEST_URL})
     res_get3_response = res_get3.json()
 
     assert res_get3.status_code == 200
-    assert len(res_get3_response['harvest_runs']) == 1
-    assert res_get3_response['harvest_runs'][0]['status'] == 'closed'
+    assert len(res_get3_response['harvest_runs']) == len(ONEDATA_SETS)
+    assert all(r['status'] == 'closed' for r in res_get3_response['harvest_runs'])
+
+
+def test_harvest_run_per_set(api_client, reset_dataset_db, reset_index):
+    """
+    An endpoint with multiple sets gets one harvest run per set: the runs are
+    created together, but opened/closed and tracked independently.
+    """
+    res_create = api_client.post('/harvest_run', json={'harvest_url': ONEDATA_HARVEST_URL})
+    assert res_create.status_code == 200
+    runs = res_create.json()
+
+    # one run per configured set, each with a distinct id
+    assert len(runs) == len(ONEDATA_SETS)
+    assert sorted(r['set'] for r in runs) == sorted(ONEDATA_SETS)
+    assert len({r['id'] for r in runs}) == len(ONEDATA_SETS)
+
+    # each run harvests only its own set
+    for run in runs:
+        assert run['endpoint_config']['harvest_params']['set'] == [run['set']]
+        assert run['from_date'] is None  # first harvest
+
+    # GET returns one entry per set, all open
+    res_get = api_client.get('/harvest_run', params={'harvest_url': ONEDATA_HARVEST_URL})
+    assert res_get.status_code == 200
+    rows = res_get.json()['harvest_runs']
+    assert len(rows) == len(ONEDATA_SETS)
+    assert sorted(r['set'] for r in rows) == sorted(ONEDATA_SETS)
+    assert all(r['status'] == 'open' for r in rows)
+
+    # new runs cannot be created while runs are open
+    res_create_again = api_client.post('/harvest_run', json={'harvest_url': ONEDATA_HARVEST_URL})
+    assert res_create_again.status_code == 400
+
+    # closing one run leaves the runs of the other sets open
+    first = runs[0]
+    _close_harvest_run(api_client, first['id'])
+
+    res_get2 = api_client.get('/harvest_run', params={'harvest_url': ONEDATA_HARVEST_URL})
+    status_by_set = {r['set']: r['status'] for r in res_get2.json()['harvest_runs']}
+    assert status_by_set[first['set']] == 'closed'
+    assert all(status_by_set[s] == 'open' for s in ONEDATA_SETS if s != first['set'])
+
+    # close the remaining runs
+    for run in runs[1:]:
+        _close_harvest_run(api_client, run['id'])
+
+    # all sets can be harvested again, each continuing from its own last run
+    res_create2 = api_client.post('/harvest_run', json={'harvest_url': ONEDATA_HARVEST_URL})
+    assert res_create2.status_code == 200
+    runs2 = res_create2.json()
+    assert len(runs2) == len(ONEDATA_SETS)
+    assert all(r['from_date'] is not None for r in runs2)  # incremental from the closed runs
 
 
 def test_should_be_harvested_flag(api_client, reset_dataset_db, reset_index):
@@ -323,45 +390,45 @@ def test_should_be_harvested_flag(api_client, reset_dataset_db, reset_index):
     should_be_harvested=True. After a recent closed run, the flag
     should reflect whether the schedule interval has elapsed.
     """
-    res = api_client.get('/harvest_run', params={'harvest_url': 'https://demo.onedata.org/oai_pmh'})
+    res = api_client.get('/harvest_run', params={'harvest_url': ONEDATA_HARVEST_URL})
     assert res.status_code == 200
     runs = res.json()['harvest_runs']
-    assert len(runs) == 1
+    assert len(runs) == len(ONEDATA_SETS)
     # never harvested + active → should be harvested
-    assert runs[0]['should_be_harvested'] is True
+    assert all(r['should_be_harvested'] is True for r in runs)
 
-    # create and immediately close a harvest run
-    res_create = api_client.post('/harvest_run', json={'harvest_url': 'https://demo.onedata.org/oai_pmh'})
+    # create and immediately close the harvest runs
+    res_create = api_client.post('/harvest_run', json={'harvest_url': ONEDATA_HARVEST_URL})
     assert res_create.status_code == 200
-    run_id = res_create.json()['id']
+    run_ids = [r['id'] for r in res_create.json()]
 
-    api_client.put(
-        '/harvest_run',
-        json={
-            'id': run_id,
-            'success': True,
-            'started_at': '2026-02-17T15:36:05.544Z',
-            'completed_at': '2026-02-17T15:36:05.544Z',
-        },
-    )
+    for run_id in run_ids:
+        api_client.put(
+            '/harvest_run',
+            json={
+                'id': run_id,
+                'success': True,
+                'started_at': '2026-02-17T15:36:05.544Z',
+                'completed_at': '2026-02-17T15:36:05.544Z',
+            },
+        )
 
-    res2 = api_client.get('/harvest_run', params={'harvest_url': 'https://demo.onedata.org/oai_pmh'})
+    res2 = api_client.get('/harvest_run', params={'harvest_url': ONEDATA_HARVEST_URL})
     runs2 = res2.json()['harvest_runs']
     # just harvested → depends on schedule, but until_date will be recent
     # so should_be_harvested should be False if schedule > 0
-    assert isinstance(runs2[0]['should_be_harvested'], bool)
+    assert all(isinstance(r['should_be_harvested'], bool) for r in runs2)
 
 
 def test_create_and_close_harvest_run(
     api_client, airflow_client, run_dag, reset_dataset_db, reset_file_db, reset_index, postgres_client
 ):
-    # create a new harvest run
-    res_create = api_client.post('/harvest_run', json={'harvest_url': 'https://demo.onedata.org/oai_pmh'})
+    # create new harvest runs (one per set of the Onedata endpoint)
+    res_create = api_client.post('/harvest_run', json={'harvest_url': ONEDATA_HARVEST_URL})
 
     assert res_create.status_code == 200
-    assert res_create.json()['master_set_identifiers'] is None
-
-    create_response = res_create.json()
+    create_response = res_create.json()[0]
+    assert create_response['master_set_identifiers'] is None
 
     with open('e2e/test_data/dans.xml') as f:
         xml = f.read()
@@ -489,7 +556,8 @@ def _create_and_close_harvest_run(
 ):
     res_create = api_client.post('/harvest_run', json={'harvest_url': harvest_run_url})
     assert res_create.status_code == 200
-    create_response = res_create.json()
+    # endpoints without sets get a single harvest run
+    create_response = res_create.json()[0]
 
     post_he = _post_harvest_event(
         api_client,
@@ -555,7 +623,7 @@ def test_zenodo_dependency_master_set_identifiers(api_client, reset_dataset_db, 
     # --- 1. Get in some HAL records ---
     res_create_hal = api_client.post('/harvest_run', json={'harvest_url': HAL_HARVEST_URL})
     assert res_create_hal.status_code == 200
-    hal_run_id = res_create_hal.json()['id']
+    hal_run_id = res_create_hal.json()[0]['id']
 
     for i, doi in enumerate(hal_zenodo_dois):
         _post_harvest_event(
@@ -572,7 +640,7 @@ def test_zenodo_dependency_master_set_identifiers(api_client, reset_dataset_db, 
     # --- 2. Get the Zenodo DOIs (first Zenodo run — nothing harvested yet) ---
     res_create_zenodo_1 = api_client.post('/harvest_run', json={'harvest_url': ZENODO_HARVEST_URL})
     assert res_create_zenodo_1.status_code == 200
-    zenodo_run_1 = res_create_zenodo_1.json()
+    zenodo_run_1 = res_create_zenodo_1.json()[0]
 
     identifiers_1 = set(zenodo_run_1['master_set_identifiers'])
     assert identifiers_1 == {'10.5281/zenodo.111', '10.5281/zenodo.222', '10.5281/zenodo.333'} | ZENODO_STATIC_DOIS
@@ -594,7 +662,7 @@ def test_zenodo_dependency_master_set_identifiers(api_client, reset_dataset_db, 
     # --- 4. Get the IDs again (second Zenodo run — 111 should now be excluded) ---
     res_create_zenodo_2 = api_client.post('/harvest_run', json={'harvest_url': ZENODO_HARVEST_URL})
     assert res_create_zenodo_2.status_code == 200
-    zenodo_run_2 = res_create_zenodo_2.json()
+    zenodo_run_2 = res_create_zenodo_2.json()[0]
 
     identifiers_2 = set(zenodo_run_2['master_set_identifiers'])
     assert identifiers_2 == {'10.5281/zenodo.222', '10.5281/zenodo.333'} | ZENODO_STATIC_DOIS

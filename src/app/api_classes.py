@@ -61,6 +61,10 @@ class HarvestRun(BaseModel):
         default=None,
         description='ID of the master endpoint that must be harvested before this endpoint, if configured',
     )
+    set: Optional[str] = Field(
+        default=None,
+        description='Set this harvest run harvests; None if the endpoint is harvested without a set filter',
+    )
     from_date: Optional[datetime]
     until_date: Optional[datetime]
     started_at: Optional[datetime]
@@ -76,6 +80,10 @@ class HarvestRunGetResponse(BaseModel):
 
 class HarvestRunCreateResponse(BaseModel):
     id: str = Field(description='ID of the new harvest run')
+    set: Optional[str] = Field(
+        None,
+        description='Set this harvest run harvests; None if the endpoint is harvested without a set filter',
+    )
     from_date: Optional[datetime] = Field(None, description='From date for selective harvesting')
     until_date: datetime = Field(description='Until date for selective harvesting')
     endpoint_config: EndpointConfig = Field(description='Description of the endpoint used for harvesting')

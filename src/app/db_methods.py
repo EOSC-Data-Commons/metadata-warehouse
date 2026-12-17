@@ -48,10 +48,12 @@ def get_latest_harvest_run_in_db(
     respect_schedule: bool = False,
 ) -> HarvestRunGetResponse:
     """
-    Returns endpoints and their latest harvest run (if any).
+    Returns endpoints and their latest harvest run (if any), one entry per set.
 
-    Each result includes a `should_be_harvested` flag indicating whether
-    the endpoint is active and its harvest_schedule interval has elapsed
+    Endpoints with sets configured in harvest_params get one entry per set (each
+    with the latest harvest run of that set), endpoints without sets get a single
+    entry without a set. Each result includes a `should_be_harvested` flag indicating
+    whether the endpoint is active and its harvest_schedule interval has elapsed
     since the last run (or has never been run).
 
     Parameters
@@ -98,41 +100,59 @@ def get_latest_harvest_run_in_db(
         if filters:
             where_clause = 'WHERE ' + ' AND '.join(filters)
 
+        # one row per set configured on the endpoint (a single row without a set
+        # if the endpoint has no sets), joined with the latest harvest run of that set
         query = f"""
+    SELECT
+        e.harvest_url,
+        e.depends_on_endpoint_id,
+        e.is_active,
+        e.harvest_schedule,
+        hr.id,
+        hr.status,
+        s.set_name,
+        hr.from_date,
+        hr.until_date,
+        hr.started_at,
+        hr.completed_at,
+        (
+            e.is_active = TRUE
+            AND {schedule_condition}
+        ) AS should_be_harvested
+
+    FROM endpoints e
+
+    CROSS JOIN LATERAL (
         SELECT
-            e.harvest_url,
-            e.depends_on_endpoint_id,
-            e.is_active,
-            e.harvest_schedule,
-            hr.id,
-            hr.status,
-            hr.from_date,
-            hr.until_date,
-            hr.started_at,
-            hr.completed_at,
-            (
-                e.is_active = TRUE
-                AND {schedule_condition}
-            ) AS should_be_harvested
+            CASE
+                WHEN jsonb_typeof(e.harvest_params->'set') = 'array'
+                    THEN e.harvest_params->'set'
+                ELSE '[]'::jsonb
+            END AS sets_json
+    ) cfg
+    CROSS JOIN LATERAL (
+        SELECT jsonb_array_elements_text(cfg.sets_json) AS set_name
+        UNION ALL
+        SELECT NULL::text WHERE cfg.sets_json = '[]'::jsonb
+    ) s
 
-        FROM endpoints e
+    LEFT JOIN LATERAL (
+        SELECT DISTINCT ON (set_name)
+            id,
+            status,
+            set_name,
+            from_date,
+            until_date,
+            started_at,
+            completed_at
+        FROM harvest_runs
+        WHERE endpoint_id = e.id
+          AND set_name IS NOT DISTINCT FROM s.set_name
+        ORDER BY set_name, until_date DESC
+    ) hr ON TRUE
 
-        LEFT JOIN LATERAL (
-            SELECT
-                id,
-                status,
-                from_date,
-                until_date,
-                started_at,
-                completed_at
-            FROM harvest_runs
-            WHERE endpoint_id = e.id
-            ORDER BY until_date DESC
-            LIMIT 1
-        ) hr ON TRUE
-
-        {where_clause}
-        """
+    {where_clause}
+    """
 
         cur.execute(query, params)
         rows = cur.fetchall()
@@ -143,6 +163,7 @@ def get_latest_harvest_run_in_db(
                 status=r['status'],
                 harvest_url=r['harvest_url'],
                 depends_on_endpoint_id=str(r['depends_on_endpoint_id']) if r['depends_on_endpoint_id'] else None,
+                set=r['set_name'],
                 from_date=r['from_date'],
                 until_date=r['until_date'],
                 started_at=r['started_at'],
@@ -155,62 +176,51 @@ def get_latest_harvest_run_in_db(
         return HarvestRunGetResponse(harvest_runs=harvest_runs)
 
 
-def create_harvest_run_in_db(harvest_url: str) -> HarvestRunCreateResponse:
+def create_harvest_run_in_db(harvest_url: str) -> list[HarvestRunCreateResponse]:
     """
-    Creates a new entry in harvest_runs and returns its id.
+    Creates a new entry in harvest_runs for every set of the given endpoint and returns them.
 
-    :param harvest_url: The new entry to be created.
+    An endpoint with multiple sets configured in harvest_params gets one harvest
+    run per set, so every set is harvested and tracked independently (an endpoint
+    with 4 sets results in 4 harvest runs). Endpoints without sets get a single
+    harvest run that harvests without a set filter.
+
+    :param harvest_url: The endpoint for which the new harvest runs are created.
     """
 
     with psycopg.connect(**connection_params, row_factory=dict_row) as conn:
         cur = conn.cursor()
-        # TODO: only allow one open harvest run per endpoint
+        # TODO: only allow one open harvest run per endpoint and set
         # TODO check (in one transaction):
-        # - an open harvest run exists for the given endpoint
+        # - an open harvest run exists for the given endpoint and set
         # - only create a new harvest run if all previous are closed, if any
 
-        # https://stackoverflow.com/questions/15710162/conditional-insert-into-statement-in-postgres/15710289
-        res = cur.execute(
-            """
-            INSERT INTO harvest_runs
-                (endpoint_id, status, from_date)
-                select 
-                (SELECT id FROM endpoints WHERE harvest_url = %s),
-                'open',
-                (SELECT until_date 
-     FROM harvest_runs hr
-     JOIN endpoints e ON hr.endpoint_id = e.id
-     WHERE e.harvest_url = %s 
-       AND hr.status = 'closed' 
-     ORDER BY hr.until_date DESC 
-     LIMIT 1)
-            """,
-            (harvest_url, harvest_url),
-        )
-
-        logger.debug(f'insert operation state: {res}')
-
         cur.execute(
-            """SELECT hr.id, hr.from_date, hr.until_date, e.id AS endpoint_id,
-                      e.name, e.harvest_url, e.harvest_params, e.protocol, r.code,
+            """SELECT e.id AS endpoint_id, e.name, e.harvest_url, e.harvest_params, e.protocol, r.code,
                       e.depends_on_endpoint_id, e.dependency_xpath, e.dependency_match_pattern, e.dependency_static_dois
-                    FROM harvest_runs hr
-                    JOIN endpoints e ON hr.endpoint_id = e.id
+                    FROM endpoints e
                     JOIN repositories r ON e.repository_id = r.id
-                    WHERE hr.status = 'open' and e.harvest_url = %s
-                    LIMIT 1
+                    WHERE e.harvest_url = %s
                     """,
             [harvest_url],
         )
-        new_harvest_run = cur.fetchone()
+        endpoint = cur.fetchone()
 
-        if new_harvest_run is None:
-            raise Exception(f'Harvest run could not be created')
+        if endpoint is None:
+            raise Exception(f'No endpoint found for harvest url {harvest_url}')
 
-        logger.debug(f'{new_harvest_run}')
+        # jsonb column: a mapping of harvest parameters, values are untyped (like
+        # the other row values read from the database in this module)
+        harvest_params: Any = endpoint['harvest_params'] or {}
+
+        configured_sets = harvest_params.get('set') or []
+        if isinstance(configured_sets, str):
+            configured_sets = [configured_sets]
+        # one harvest run per set; a single run without a set if none are configured
+        sets: list[str | None] = list(dict.fromkeys(configured_sets)) or [None]
 
         master_set_identifiers: list[str] | None = None
-        depends_on_endpoint_id = new_harvest_run['depends_on_endpoint_id']
+        depends_on_endpoint_id = endpoint['depends_on_endpoint_id']
 
         if depends_on_endpoint_id is not None:
             # Ensure the master endpoint has actually been harvested at least once.
@@ -234,7 +244,7 @@ def create_harvest_run_in_db(harvest_url: str) -> HarvestRunCreateResponse:
             if not row or not row['has_closed_run']:
                 master_endpoint_name = row['master_endpoint_name'] if row else depends_on_endpoint_id
                 raise DependencyNotHarvestedError(
-                    f"Endpoint '{new_harvest_run['harvest_url']}' depends on master endpoint "
+                    f"Endpoint '{endpoint['harvest_url']}' depends on master endpoint "
                     f"'{master_endpoint_name}', which has no completed harvest yet.",
                     master_endpoint_name,
                 )
@@ -295,35 +305,73 @@ def create_harvest_run_in_db(harvest_url: str) -> HarvestRunCreateResponse:
                 )
                 """,
                 {
-                    'dependency_xpath': new_harvest_run['dependency_xpath'],
+                    'dependency_xpath': endpoint['dependency_xpath'],
                     'namespaces': DATACITE_NAMESPACES,
                     'master_endpoint_id': depends_on_endpoint_id,
-                    'match_pattern': new_harvest_run['dependency_match_pattern'],
-                    'static_dois': new_harvest_run['dependency_static_dois'] or [],
+                    'match_pattern': endpoint['dependency_match_pattern'],
+                    'static_dois': endpoint['dependency_static_dois'] or [],
                     'own_doi_xpath': DATACITE_OWN_DOI_XPATH,
-                    'self_endpoint_id': new_harvest_run['endpoint_id'],
+                    'self_endpoint_id': endpoint['endpoint_id'],
                 },
             )
             master_set_identifiers = [row['related_identifier'] for row in cur.fetchall()]
             logger.debug(f'found {len(master_set_identifiers)} new master set identifiers to fetch')
 
-        return HarvestRunCreateResponse(
-            id=str(new_harvest_run['id']),
-            from_date=new_harvest_run['from_date'],
-            until_date=new_harvest_run['until_date'],
-            endpoint_config=EndpointConfig(
-                name=new_harvest_run['name'],
-                harvest_url=new_harvest_run['harvest_url'],
-                code=new_harvest_run['code'],
-                protocol=new_harvest_run['protocol'],
-                harvest_params=HarvestParams(
-                    metadata_prefix=new_harvest_run['harvest_params'].get('metadata_prefix'),
-                    set=new_harvest_run['harvest_params'].get('set'),
-                    additional_metadata_params=new_harvest_run['harvest_params'].get('additional_metadata_params'),
-                ),
-            ),
-            master_set_identifiers=master_set_identifiers,  # [0:51] if master_set_identifiers is not None else None,
-        )
+        new_harvest_runs: list[HarvestRunCreateResponse] = []
+
+        for set_name in sets:
+            # https://stackoverflow.com/questions/15710162/conditional-insert-into-statement-in-postgres/15710289
+            res = cur.execute(
+                """
+                INSERT INTO harvest_runs
+                    (endpoint_id, status, from_date, set_name)
+                select
+                    %s,
+                    'open',
+                    (SELECT until_date
+                     FROM harvest_runs hr
+                     WHERE hr.endpoint_id = %s
+                       AND hr.status = 'closed'
+                       AND hr.set_name IS NOT DISTINCT FROM %s
+                     ORDER BY hr.until_date DESC
+                     LIMIT 1),
+                    %s
+                RETURNING id, from_date, until_date
+                """,
+                (endpoint['endpoint_id'], endpoint['endpoint_id'], set_name, set_name),
+            )
+
+            logger.debug(f'insert operation state: {res}')
+
+            new_harvest_run = cur.fetchone()
+
+            if new_harvest_run is None:
+                raise Exception(f'Harvest run could not be created')
+
+            logger.debug(f'{new_harvest_run}')
+
+            new_harvest_runs.append(
+                HarvestRunCreateResponse(
+                    id=str(new_harvest_run['id']),
+                    set=set_name,
+                    from_date=new_harvest_run['from_date'],
+                    until_date=new_harvest_run['until_date'],
+                    endpoint_config=EndpointConfig(
+                        name=endpoint['name'],
+                        harvest_url=endpoint['harvest_url'],
+                        code=endpoint['code'],
+                        protocol=endpoint['protocol'],
+                        harvest_params=HarvestParams(
+                            metadata_prefix=harvest_params.get('metadata_prefix'),
+                            set=[set_name] if set_name is not None else None,
+                            additional_metadata_params=harvest_params.get('additional_metadata_params'),
+                        ),
+                    ),
+                    master_set_identifiers=master_set_identifiers,  # [0:51] if master_set_identifiers is not None else None,
+                )
+            )
+
+        return new_harvest_runs
 
 
 def close_harvest_run_in_db(

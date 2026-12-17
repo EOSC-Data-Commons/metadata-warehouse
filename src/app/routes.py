@@ -93,6 +93,9 @@ def create_harvest_events_bulk(
     tags=['harvest_run'],
     summary='Get latest harvest runs',
     description="""
+Returns the latest harvest run of every endpoint and set: endpoints with sets
+get one entry per set, endpoints without sets get a single entry without a set.
+
 Optional filters:
 - only_active → return only active endpoints
 - respect_schedule → return only endpoints that should be harvested now
@@ -121,20 +124,25 @@ def get_harvest_run(
 @app.post(
     '/harvest_run',
     tags=['harvest_run'],
-    summary='Create a new havest run for a given endpoint.',
-    description='A new harvest run can only be created if no other open harvest run exists for the same endpoint.',
+    summary='Create new harvest runs for a given endpoint, one per set.',
+    description=(
+        'A new harvest run is created for every set of the endpoint '
+        '(e.g. an endpoint with 4 sets gets 4 harvest runs; endpoints without '
+        'sets get a single run). New harvest runs can only be created if no '
+        'other open harvest run exists for the same endpoint and set.'
+    ),
 )
 def create_harvest_run(
     harvest_run: HarvestRunCreateRequest,
-) -> HarvestRunCreateResponse:
+) -> list[HarvestRunCreateResponse]:
     try:
         logger.debug(harvest_run)
         return create_harvest_run_in_db(harvest_run.harvest_url)
     except psycopg_errors.UniqueViolation as e:
-        logger.exception(f'An open harvest run already exists for the given endpoint.')
+        logger.exception(f'An open harvest run already exists for the given endpoint or one of its sets.')
         raise HTTPException(
             status_code=400,
-            detail='An open harvest run already exists for the given endpoint.',
+            detail='An open harvest run already exists for the given endpoint or one of its sets.',
         )
     except DependencyNotHarvestedError as e:
         logger.exception(f'An error occurred when creating harvest run: {e}')
