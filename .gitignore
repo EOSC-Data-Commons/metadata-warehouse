@@ -1,5 +1,8 @@
 .DS_Store
 
+# Sub-repos
+req-packager/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
